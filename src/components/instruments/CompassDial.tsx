@@ -18,6 +18,10 @@ import {
  * cardinaux CONTRE-ROTÉS au POURTOUR de la rose (rayon ~97), proue et
  * lubber ROUGES, les DEUX valeurs « COG : XXX » / « HDG : XXX° »
  * explicites DANS le cadran (retour n°20, maquette validée).
+ *
+ * #205 (maquette v2 validée) : HDG aussi en PETITE marque ambre sur le
+ * pourtour, orientée normalizeDeg(HDG - COG), opacity 0.65 — pas de
+ * longue flèche. Le même principe est appliqué au 1/2 cadran.
  * Couleurs d'affichage marines par défaut ; le thème LIGHT les
  * passe en fond clair (surcharges .theme-light dans index.css).
  *
@@ -37,7 +41,7 @@ import {
 interface CompassDialProps {
   /** Cap sur le fond (COG) — pilote la rotation de la rose. */
   cog: number | null;
-  /** Cap compas (HDG) — affiché en ambre sous le cadran. */
+  /** Cap compas (HDG) — valeur ambre dans le cadran + marque sur le pourtour (#205). */
   heading?: number | null;
   size?: number;
   /** Comme WindDial : le cadran occupe tout l'espace disponible de son
@@ -58,6 +62,10 @@ const CompassDial: React.FC<CompassDialProps> = ({
 }) => {
   const roseRotation = cog === null ? 0 : roseRotationDeg(cog);
   const marks = tickMarks(0, 360, 30, 10);
+  // #205 : la marque HDG est relative à la proue/COG fixe en haut.
+  // Sans COG, pas de référence course-up fiable : pas de marque.
+  const hdgMarkRotation =
+    cog === null || heading === null ? null : normalizeDeg(heading - cog);
 
   /** Cardinal tournant (positionné dans la rose) mais contre-roté sur
    * lui-même : les lettres restent droites quelle que soit la rose.
@@ -144,6 +152,19 @@ const CompassDial: React.FC<CompassDialProps> = ({
         {degLabel(300)}
         {degLabel(330)}
       </g>
+
+      {/* #205 : petite marque HDG sur le pourtour (rayon 98 -> 108),
+          opacité 0.65, sous la proue rouge pour garder COG dominant. */}
+      {hdgMarkRotation === null ? null : (
+        <g
+          className="compass-hdg-mark"
+          data-testid="compass-hdg-mark"
+          transform={`rotate(${hdgMarkRotation} ${CX} ${CY})`}
+          opacity={0.65}
+        >
+          <line x1={CX} y1={CY - 98} x2={CX} y2={CY - 108} />
+        </g>
+      )}
 
       {/* Proue fixe + lubber rouge : le cap est TOUJOURS ici */}
       <line x1={CX} y1={CY - 96} x2={CX} y2={CY - 72} className="compass-lubber" />
