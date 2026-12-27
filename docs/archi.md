@@ -56,7 +56,6 @@ flowchart TD
   GRIB -->|"lecture directe"| SAMPLE
   GEBCO -->|"lecture fichier"| BATHY
   NMEA_P --> API
-  AIS_P --> AIS_P
   AIS_P --> API
   GRIB_SRV --> API
   TILES --> API
