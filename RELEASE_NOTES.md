@@ -1,3 +1,22 @@
+# MyNavApp v1.4.0 — Refonte des instruments, routage enrichi et tuiles offline
+
+## Nouveautés
+- **Refonte des instruments** (#156-#166) : fondations `InstrumentCard` + primitives SVG, panneau **HELM** (compas COURSE-UP, switch cadran ⇄ numérique du central), modes **COASTAL/OVERVIEW** persistés, onglet **PREP ROUTING**, alarme **SHALLOW** + auto-switch, HELM par défaut avec rangée basse.
+- **WindDial façon Raymarine** (#168) : arcs rouge bâbord / vert tribord, et cadran vent **relatif au bateau** (#188) avec switch apparent/vrai.
+- **Mise en page v3** (#170-#174) : barre de modes pleine largeur, carte en OVERVIEW/ROUTING uniquement, cartouche de routage, **carte plein cadre** avec thèmes light/dark/night.
+- **Routage** : echo du vent réellement utilisé + moyenne vectorielle le long de la route (#135), fiche route avec **colonne MOTOR dédiée** (#139) et bloc élargi (#137), **curseur temporel** (A2 phase a, #154), avertissement **départ hors zone GRIB** (#141, moteur v0.6.0).
+- **Panneau WIND GRIB-first** (#140), repli Open-Météo avec badge source.
+- **Capteurs tablette** (#152) : gîte, tangage, période de roulis (DeviceMotion).
+- **Tuiles offline** (#148) : zones configurables + rafraîchissement quotidien, conformité politique OSM (#150) ; **bathyométrie GEBCO** (#145).
+
+## Technique
+- `VERSION`, `package.json`, `package-lock.json` : 1.3.0 → 1.4.0 ; pin moteur inchangé `mynav-routing @ v0.6.0`.
+- `docs/archi.md` : en-tête v1.4.0, schéma d'ensemble simplifié §1.1 (#199), pin v0.6.0 aligné (§1/§2/schéma, #201).
+- `SQUAD.md` : délégation de merge des PRs front pur (#144) ; CI visuelle Playwright (#179).
+
+## Issues fermées (principales)
+#135, #137, #139, #140, #141, #145, #148, #150, #152, #154, #156, #158, #160, #162, #164, #166, #168, #170, #172, #174, #176, #182, #184, #186, #188, #199, #201
+
 # MyNavApp v1.3.0 — Voile/moteur : le relais moteur sous seuil de vitesse voile
 
 ## Nouveautés
