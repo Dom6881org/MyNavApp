@@ -10,7 +10,7 @@ MyNavApp est une application de navigation de plaisance divisée en deux process
 - un **frontend** React 19 + TypeScript (Vite, Leaflet) tournant dans le navigateur ;
 - un **backend** Python (stdlib uniquement pour le serveur HTTP, `server/`) qui collecte les données des instruments, les agrège et les pousse au frontend.
 
-Le moteur de routage (`mynav-routing`) est un paquet pip séparé, épinglé via `requirements-routing.txt` sur le tag **`v0.5.0`** (corridor + crosses_land + repli sans corridor + campagne d'acceptation + relais moteur B1 ; politique d'épinglage sur tags #56).
+Le moteur de routage (`mynav-routing`) est un paquet pip séparé, épinglé via `requirements-routing.txt` sur le tag **`v0.6.0`** (corridor + crosses_land + repli sans corridor + campagne d'acceptation + relais moteur B1 ; politique d'épinglage sur tags #56).
 
 ### 1.1 Schéma d'ensemble (vue simplifiée)
 
@@ -108,7 +108,7 @@ flowchart LR
     OSM["Tuiles OSM + OpenSeaMap"]
     OM["API Open-Météo\n(point + prévisions + GRIB)"]
     AISR["AISstream.io"]
-    MOTOR["mynav-routing v0.5.0\n(import Python)"]
+    MOTOR["mynav-routing v0.6.0\n(import Python)"]
   end
   INSTR -->|"phrases NMEA UDP"| NMEAL --> STATE
   GPS -->|"POST /api/navigation/browser"| HTTP --> STATE
@@ -156,7 +156,7 @@ flowchart LR
 | Backend | `server/grib.py` | Téléchargement, statut et échantillonnage GRIB (ecCodes/xarray/cfgrib) |
 | Backend | `server/routing.py` | Adaptateur du moteur `mynav-routing` (calcul de route, polaires) |
 | Backend | `server/tracks.py` | Enregistreur de traces (JSONL) + export GeoJSON/GPX/CSV |
-| Moteur | `mynav-routing` (pip, pin `v0.5.0`) | Routage à voile isochrone, échantillonnage GRIB, relais moteur B1, GeoJSON |
+| Moteur | `mynav-routing` (pip, pin `v0.6.0`) | Routage à voile isochrone, échantillonnage GRIB, relais moteur B1, GeoJSON |
 
 Le backend n'utilise **aucun framework web** : `http.server` de la stdlib, threads dédiés pour NMEA et AISstream, état global protégé par un `threading.RLock` (`state_lock`).
 
