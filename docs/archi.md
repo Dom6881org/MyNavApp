@@ -1,6 +1,6 @@
 # Architecture MyNavApp
 
-> Photographie de l'architecture **telle qu'elle existe** sur `main` (v1.3.0), rédigée par l'Agent Architecte (issue #64).
+> Photographie de l'architecture **telle qu'elle existe** sur `main` (v1.4.0), rédigée par l'Agent Architecte (issue #64).
 > Ce document doit être mis à jour dans la foulée de toute PR qui fait évoluer la structure, les interfaces ou les formats décrits ici.
 
 ## 1. Vue d'ensemble
@@ -10,7 +10,85 @@ MyNavApp est une application de navigation de plaisance divisée en deux process
 - un **frontend** React 19 + TypeScript (Vite, Leaflet) tournant dans le navigateur ;
 - un **backend** Python (stdlib uniquement pour le serveur HTTP, `server/`) qui collecte les données des instruments, les agrège et les pousse au frontend.
 
-Le moteur de routage (`mynav-routing`) est un paquet pip séparé, épinglé via `requirements-routing.txt` sur le tag **`v0.5.0`** (corridor + crosses_land + repli sans corridor + campagne d'acceptation + relais moteur B1 ; politique d'épinglage sur tags #56).
+Le moteur de routage (`mynav-routing`) est un paquet pip séparé, épinglé via `requirements-routing.txt` sur le tag **`v0.6.0`** (corridor + crosses_land + repli sans corridor + campagne d'acceptation + relais moteur B1 ; politique d'épinglage sur tags #56).
+
+### 1.1 Schéma d'ensemble (vue simplifiée)
+
+```mermaid
+flowchart TD
+  subgraph Board["📡 À bord / serveur local"]
+    NMEA["Instruments NMEA<br/>UDP :10111"]
+    AIS["AIS<br/>local (AIVDM) + AISstream.io"]
+    GRIB["Fichiers GRIB<br/>(cache local)"]
+    GEBCO["Bathyométrie GEBCO<br/>(optionnel, NetCDF/.npz)"]
+  end
+  subgraph Server["🐍 Backend Python (server/)"]
+    API["API HTTP / SSE<br/>(app.py, 127.0.0.1:3001)"]
+    NMEA_P["Parse NMEA<br/>(checksum XOR)"]
+    AIS_P["Traitement AIS<br/>(pyais + AISstream)"]
+    TILES["Proxy tuiles<br/>OSM + OpenSeaMap<br/>(cache disque)"]
+    DOWNLOAD["⬇️ Outil offline<br/>download_tiles.py<br/>+ update_tiles.bat"]
+    ROUTE_SRV["routing.py<br/>adaptateur moteur"]
+    GRIB_SRV["grib.py<br/>download + /api/grib/sample"]
+  end
+  subgraph Engine["🧭 Moteur mynav-routing (pip)"]
+    ISO["Isochrones"]
+    POLAR["Polar vélique"]
+    SAMPLE["Sampling GRIB<br/>TWA / ETA / SOG"]
+    LAND["Masque terre<br/>Natural Earth"]
+    BATHY["Contrainte bathy<br/>profondeur min 10 m"]
+  end
+  subgraph Frontend["⚛️ Frontend React / TypeScript / Leaflet"]
+    MAP["Carte Leaflet<br/>barbes vent + AIS + traces + routage"]
+    PANEL["Panneaux<br/>instruments / routage / vent"]
+    STATE["State + hooks<br/>SSE / JSON"]
+    GPS["GPS navigateur<br/>(Geolocation API)"]
+  end
+  subgraph External["🌐 Sources externes"]
+    OSM["Tuiles OSM"]
+    SEAMARK["OpenSeaMap seamark"]
+    OPENMETEO["API Open-Météo<br/>(GRIB + repli vent)"]
+  end
+  NMEA -->|"UDP :10111"| NMEA_P
+  AIS --> AIS_P
+  OPENMETEO -->|"téléchargement GRIB"| GRIB_SRV
+  GRIB -->|"lecture"| GRIB_SRV
+  GRIB -->|"lecture directe"| SAMPLE
+  GEBCO -->|"lecture fichier"| BATHY
+  NMEA_P --> API
+  AIS_P --> API
+  GRIB_SRV --> API
+  TILES --> API
+  ROUTE_SRV --> API
+  DOWNLOAD -->|"peuple le cache"| TILES
+  API -->|"SSE / JSON"| STATE
+  STATE --> MAP
+  STATE --> PANEL
+  GPS -->|"POST /api/navigation/browser"| API
+  GPS -->|"repli local 10 s"| STATE
+  STATE -->|"repli vent"| OPENMETEO
+  ROUTE_SRV -->|"route()"| ISO
+  ISO --> POLAR
+  ISO --> SAMPLE
+  ISO --> LAND
+  ISO --> BATHY
+  TILES -->|"proxy"| OSM
+  TILES -->|"proxy"| SEAMARK
+  classDef board fill:#e3f2fd,stroke:#1976d2,color:#000
+  classDef server fill:#fff3e0,stroke:#f57c00,color:#000
+  classDef engine fill:#f3e5f5,stroke:#7b1fa2,color:#000
+  classDef frontend fill:#e8f5e9,stroke:#388e3c,color:#000
+  classDef external fill:#fafafa,stroke:#757575,color:#000
+  class NMEA,AIS,GRIB,GEBCO board
+  class API,NMEA_P,AIS_P,TILES,DOWNLOAD,ROUTE_SRV,GRIB_SRV server
+  class ISO,POLAR,SAMPLE,LAND,BATHY engine
+  class MAP,PANEL,STATE,GPS frontend
+  class OSM,SEAMARK,OPENMETEO external
+```
+
+> Lecture : le moteur routage lit les fichiers GRIB **en direct** (sans passer par `server/grib.py`), de même que la bathy GEBCO ; le repli vent Open-Météo est fait **côté front** (`useWindForecast`), tandis que le backend télécharge le GRIB depuis Open-Météo (§7, §8). La priorité des sources de navigation (NMEA 5 s > GPS navigateur 10 s) est combinée par le serveur puis réordonnancée côté front (§3). L'outil offline `tools/download_tiles.py` (+ `update_tiles.bat`) peuple le cache de tuiles (§12).
+
+### 1.2 Vue technique détaillée
 
 ```mermaid
 flowchart LR
@@ -30,7 +108,7 @@ flowchart LR
     OSM["Tuiles OSM + OpenSeaMap"]
     OM["API Open-Météo\n(point + prévisions + GRIB)"]
     AISR["AISstream.io"]
-    MOTOR["mynav-routing v0.5.0\n(import Python)"]
+    MOTOR["mynav-routing v0.6.0\n(import Python)"]
   end
   INSTR -->|"phrases NMEA UDP"| NMEAL --> STATE
   GPS -->|"POST /api/navigation/browser"| HTTP --> STATE
@@ -78,7 +156,7 @@ flowchart LR
 | Backend | `server/grib.py` | Téléchargement, statut et échantillonnage GRIB (ecCodes/xarray/cfgrib) |
 | Backend | `server/routing.py` | Adaptateur du moteur `mynav-routing` (calcul de route, polaires) |
 | Backend | `server/tracks.py` | Enregistreur de traces (JSONL) + export GeoJSON/GPX/CSV |
-| Moteur | `mynav-routing` (pip, pin `v0.5.0`) | Routage à voile isochrone, échantillonnage GRIB, relais moteur B1, GeoJSON |
+| Moteur | `mynav-routing` (pip, pin `v0.6.0`) | Routage à voile isochrone, échantillonnage GRIB, relais moteur B1, GeoJSON |
 
 Le backend n'utilise **aucun framework web** : `http.server` de la stdlib, threads dédiés pour NMEA et AISstream, état global protégé par un `threading.RLock` (`state_lock`).
 
