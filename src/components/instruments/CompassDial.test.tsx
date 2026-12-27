@@ -98,4 +98,27 @@ describe('CompassDial (COURSE-UP)', () => {
     expect(container.querySelectorAll('.compass-cardinal').length).toBe(0);
     expect(container.querySelectorAll('.compass-point').length).toBe(4);
   });
+  it('#205 : marque HDG courte sur le pourtour, angle relatif normalizeDeg(HDG - COG)', () => {
+    render(<CompassDial cog={155} heading={153} />);
+    const mark = screen.getByTestId('compass-hdg-mark');
+    expect(mark.getAttribute('transform')).toContain('rotate(358 110 120)');
+    expect(mark.getAttribute('opacity')).toBe('0.65');
+    const line = mark.querySelector('line')!;
+    expect(line.getAttribute('y1')).toBe('22');
+    expect(line.getAttribute('y2')).toBe('12');
+  });
+
+  it('#205 : passage par 0 — COG 2, HDG 358 -> marque 356', () => {
+    render(<CompassDial cog={2} heading={358} />);
+    expect(screen.getByTestId('compass-hdg-mark').getAttribute('transform')).toContain('rotate(356');
+  });
+
+  it('#205 : pas de marque si HDG absent ou COG absent', () => {
+    const { container, rerender } = render(<CompassDial cog={155} heading={null} />);
+    expect(container.querySelector('[data-testid="compass-hdg-mark"]')).toBeNull();
+    rerender(<CompassDial cog={null} heading={153} />);
+    expect(container.querySelector('[data-testid="compass-hdg-mark"]')).toBeNull();
+    expect(screen.getByText('COG : --')).toBeTruthy();
+    expect(screen.getByText('HDG : 153°')).toBeTruthy();
+  });
 });

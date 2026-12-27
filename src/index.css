@@ -1233,6 +1233,12 @@ button.helm-tile.active:focus-visible {
   fill: #40d3d6;
 }
 
+/* #205 : marque HDG courte sur le pourtour du 1/2 cadran */
+.compass-half-hdg-mark line {
+  stroke: #ffb020;
+  stroke-width: 2;
+}
+
 /* Valeur du cap superposée au cadran (comme .compass-heading-value) */
 .compass-half-value {
   position: absolute;
@@ -1287,6 +1293,10 @@ button.helm-tile.active:focus-visible {
 
 .theme-light .compass-half-readings strong {
   color: #183847;
+}
+
+.theme-light .compass-half-hdg-mark line {
+  stroke: #b26a00;
 }
 
 /* ===== Stage du demi-cadran et de la jauge au central (#184) ===== */
@@ -1395,6 +1405,12 @@ button.helm-tile.active:focus-visible {
   font-weight: 700;
 }
 
+/* #205 : marque HDG courte sur le pourtour du cadran complet */
+.compass-courseup .compass-hdg-mark line {
+  stroke: #ffb020;
+  stroke-width: 2.5;
+}
+
 /* ===== #182 retour n°20 : cadrans compas + vent DANS LE THÈME LIGHT =====
    Les cadrans avaient des couleurs marines FIXES (fond #0d141c) : en thème
    light, ils restaient sombres sur une page claire. Surcharges .theme-light
@@ -1436,6 +1452,10 @@ button.helm-tile.active:focus-visible {
 
 .theme-light .compass-courseup .compass-hdg {
   fill: #b26a00;
+}
+
+.theme-light .compass-courseup .compass-hdg-mark line {
+  stroke: #b26a00;
 }
 
 .theme-light .compass-courseup .compass-lubber {
