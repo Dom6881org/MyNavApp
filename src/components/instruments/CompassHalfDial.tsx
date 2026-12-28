@@ -86,6 +86,7 @@ const CompassHalfDial: React.FC<CompassHalfDialProps> = ({
         <svg
           className="compass-half-svg"
           viewBox="0 0 220 160"
+          preserveAspectRatio="xMidYMid meet"
           role="img"
           aria-label={`Demi-cadran compas, ${cogLabel}, ${hdgLabel}`}
         >

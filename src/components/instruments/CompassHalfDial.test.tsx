@@ -7,6 +7,7 @@ describe('CompassHalfDial (#216)', () => {
     const { container } = render(<CompassHalfDial cog={133} heading={136} />);
     expect(container.querySelector('.compass-half-rose')!.getAttribute('transform')).toContain('rotate(-133 110 140');
     expect(container.querySelector('.compass-half-svg')!.getAttribute('viewBox')).toBe('0 0 220 160');
+    expect(container.querySelector('.compass-half-svg')!.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
     const cardinals = container.querySelectorAll('.compass-half-cardinal');
     expect(cardinals.length).toBe(4);
     cardinals.forEach((cardinal) => {
