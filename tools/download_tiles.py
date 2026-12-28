@@ -39,6 +39,8 @@ Notes :
     baissez pas. En cas de blocage serveur (403/429), le script s'ARRÊTE
     immédiatement (exit 3, marqueur quotidien non posé) pour ne pas aggraver
     — patientez avant de relancer : https://operations.osmfoundation.org/policies/tiles/
+  - OSM peut aussi renvoyer une image d'erreur avec HTTP 200 et l'en-tête
+    x-blocked : elle est rejetée et traitée comme un blocage.
 """
 
 import argparse
@@ -218,10 +220,10 @@ def download_tiles(
     Les tuiles existantes et assez récentes sont skippées sans requête réseau ;
     une 404 (pas de donnée, ex. pleine mer en seamark) compte comme 'absent'
     et n'est pas sauvegardée (la couche s'affiche vide à cet endroit).
-    Un blocage serveur 403/429 (politique d'usage) interrompt IMMÉDIATEMENT
-    le run (compteur 'blocked') — on ne martèle pas un serveur qui refuse.
-    Seul un contenu PNG (signature vérifiée) est sauvegardé : une page
-    d'erreur HTML ne pollue jamais le cache.
+    Un blocage serveur 403/429 ou une réponse x-blocked (politique d'usage)
+    interrompt IMMÉDIATEMENT le run (compteur 'blocked') — on ne martèle pas
+    un serveur qui refuse. Seul un contenu PNG non bloqué (signature vérifiée)
+    est sauvegardé : une page ou une image d'erreur ne pollue jamais le cache.
     """
     started = time.monotonic()
     downloaded = refreshed = skipped = absent = failed = blocked = 0
@@ -241,6 +243,12 @@ def download_tiles(
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
+                # OSM renvoie ses images d'erreur avec HTTP 200 ; x-blocked
+                # est le signal faisant foi, même si le corps est un PNG valide.
+                if response.headers.get("x-blocked") is not None:
+                    raise urllib.error.HTTPError(
+                        url, 403, "Blocked tile response", response.headers, None
+                    )
                 body = response.read()
         except urllib.error.HTTPError as error:
             if error.code == 404:
