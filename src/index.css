@@ -2793,6 +2793,17 @@ button.helm-tile.active:focus-visible {
 
 
 /* ===== #219 : profondeur HELM = COASTAL ===== */
+.depth-instrument .coastal-depth-foot {
+  box-sizing: border-box;
+  width: 100%;
+  gap: 1rem;
+}
+
+.depth-instrument .coastal-depth-foot .helm-readout {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .depth-instrument {
   display: flex;
   flex: 1 1 auto;

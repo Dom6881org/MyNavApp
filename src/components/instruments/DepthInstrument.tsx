@@ -74,6 +74,8 @@ const DepthInstrument: React.FC<DepthInstrumentProps> = ({
   const { scaleMax } = getDepthScale(depth);
   const pxPerM = BASE_Y / scaleMax;
   const yOf = (m: number) => BASE_Y - m * pxPerM;
+  // Garde les glyphes des graduations 0 m et max dans le viewBox.
+  const tickLabelY = (m: number) => Math.max(12, Math.min(BASE_Y - 4, yOf(m) + 4));
 
   // Alerte ≤ 2 m (spec Dom) OU alarme de la sonde.
   const alarm =
@@ -159,7 +161,7 @@ const DepthInstrument: React.FC<DepthInstrumentProps> = ({
           {ticks.map((m) => (
             <g key={m} className="coastal-depth-tick">
               <line x1={COL_X0 - 10} y1={yOf(m)} x2={COL_X0} y2={yOf(m)} />
-              <text x={COL_X0 - 16} y={yOf(m) + 4}>
+              <text x={COL_X0 - 16} y={tickLabelY(m)}>
                 {m}
               </text>
             </g>
