@@ -1,5 +1,5 @@
 import React from 'react';
-import { normalizeDeg, polarToXY } from '../../utils/instrumentPrimitives';
+import { formatRelativeAngle, normalizeDeg, normalizeRelativeDeg, polarToXY } from '../../utils/instrumentPrimitives';
 import type { WindNeedleMode } from '../../utils/instrumentMode';
 
 /** Cadran de vent RELATIF AU BATEAU, façon Raymarine (#188).
@@ -22,10 +22,11 @@ interface WindDialProps {
   twdDeg: number | null;
   /** Force du vent vrai (nœuds). */
   twsKts: number | null;
-  /** Angle du vent APPARENT par rapport à la proue (signé, convention
-   * ApparentWindData : -180..180, négatif = bâbord). */
+  /** Angle du vent APPARENT par rapport à la proue (signé -180..180
+   * ou normalisé 0..360 ; négatif ou >180 = bâbord). */
   awaDeg?: number | null;
-  /** Angle du vent VRAI par rapport à la proue (signé, -180..180). */
+  /** Angle du vent VRAI par rapport à la proue (signé -180..180
+   * ou normalisé 0..360 ; affiché en angle relatif absolu). */
   twaDeg?: number | null;
   /** Aiguille sur l'apparent (défaut) ou le vrai — mode partagé/persisté. */
   mode?: WindNeedleMode;
@@ -74,6 +75,8 @@ const WindDial: React.FC<WindDialProps> = ({
   const needleRaw = mode === 'apparent' ? awa : twa;
   const fromApparent = mode === 'apparent';
   const needle = needleRaw === null ? null : normalizeDeg(needleRaw);
+  const needleRelative = needleRaw === null ? null : normalizeRelativeDeg(needleRaw);
+  const twaDisplay = formatRelativeAngle(twa);
 
   // Rose relative : graduations tous les 30° de 60° à la poupe, chaque
   // bord (le secteur 0-50° est marqué par les wedges) ; 90/180 majeurs.
@@ -102,17 +105,17 @@ const WindDial: React.FC<WindDialProps> = ({
         : 'true wind unavailable'
       : 'true wind data incomplete';
   const ariaLabel =
-    needle === null
+    needleRelative === null
       ? noWindData
         ? 'Wind dial, no wind data'
         : 'Wind dial, ' + (mode === 'apparent' ? 'apparent' : 'true') + ' wind angle unavailable'
       : (fromApparent ? 'Apparent' : 'True') +
         ' wind ' +
-        Math.round(needle) +
+        Math.round(needleRelative) +
         ' degrees relative to the bow, TWS ' +
         (twsKts === null ? 'unavailable' : twsKts.toFixed(0) + ' knots') +
         ', TWA ' +
-        (twa === null ? 'unavailable' : Math.round(Math.abs(twa)) + ' degrees relative to the bow');
+        (twa === null ? 'unavailable' : Math.round(Math.abs(normalizeRelativeDeg(twa))) + ' degrees relative to the bow');
 
   return (
     <svg
@@ -208,7 +211,7 @@ const WindDial: React.FC<WindDialProps> = ({
       <text x={CX} y={CY - 38} textAnchor="middle" className="wind-dial-true-readout">
         <tspan className="wind-dial-true-readout-label">TWA </tspan>
         <tspan className="wind-dial-true-value" data-testid="wind-dial-twa">
-          {twa === null ? '--' : Math.round(Math.abs(twa)) + '°'}
+          {twaDisplay}
         </tspan>
       </text>
       <text x={CX} y={CY + 45} textAnchor="middle" className="wind-dial-mode-label">

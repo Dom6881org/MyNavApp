@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { NavigationData } from '../../types';
+import { formatRelativeAngle } from '../../utils/instrumentPrimitives';
 import InstrumentCard from './InstrumentCard';
 import WindDial from './WindDial';
 import WindNeedleSwitch from './WindNeedleSwitch';
@@ -90,8 +91,8 @@ const CoastalPanel: React.FC<CoastalPanelProps> = ({ data }) => {
       [
         ['TWS', fmt(tws, 0, 'kt'), 'true'],
         ['AWS', fmt(aws, 0, 'kt'), 'apparent'],
-        ['TWA', twa === null ? '--' : `${Math.round(Math.abs(twa))}°`, 'true'],
-        ['AWA', awa === null ? '--' : `${Math.round(Math.abs(awa))}°`, 'apparent']
+        ['TWA', formatRelativeAngle(twa), 'true'],
+        ['AWA', formatRelativeAngle(awa), 'apparent']
       ] as const
     );
     return (

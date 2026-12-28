@@ -125,6 +125,24 @@ describe('HelmPanel', () => {
     expect(windTile.textContent).toContain('12');
   });
 
+  it('#218 : les readouts et la tuile normalisent les angles relatifs 0..360', () => {
+    render(
+      <HelmPanel
+        data={data({
+          apparentWind: { angleDegrees: 315, speedKnots: 14 },
+          trueWind: { angleDegrees: 320, speedKnots: 12 }
+        })}
+      />
+    );
+    fireEvent.click(screen.getByTestId('helm-compact-wind'));
+    const readouts = screen.getByTestId('helm-wind-readouts').textContent ?? '';
+    expect(readouts).toContain('40°');
+    expect(readouts).toContain('45°');
+    expect(readouts).not.toContain('320°');
+    expect(readouts).not.toContain('315°');
+    expect(screen.getByTestId('helm-compact-wind').textContent).toContain('TWA 40°');
+  });
+
   it('#188 : switch APPARENT|VRAI au central VENT — défaut apparent, persisté, aiguille suit', () => {
     window.localStorage.clear();
     render(<HelmPanel data={data()} />);

@@ -61,12 +61,12 @@ describe('BottomInstrumentsPanel (finalisation #166)', () => {
       <BottomInstrumentsPanel
         data={data({
           wind: { direction: 320, speed: 99, gust: 15, source: 'GRIB' },
-          trueWind: { angleDegrees: 60, speedKnots: 7 }
+          trueWind: { angleDegrees: 320, speedKnots: 7 }
         })}
       />
     );
     expect(screen.getByTestId('wind-dial-tws').textContent).toBe('7 kt');
-    expect(screen.getByTestId('wind-dial-twa').textContent).toBe('60°');
+    expect(screen.getByTestId('wind-dial-twa').textContent).toBe('40°');
   });
 
   it('alarme profondeur : badge ALARM + seuil affiche', () => {

@@ -12,6 +12,21 @@ export function normalizeDeg(value: number): number {
   return ((value % 360) + 360) % 360;
 }
 
+/** Normalise un angle relatif à la proue dans [-180, 180].
+ * Les phrases MWV peuvent être normalisées dans [0, 360) : 315° et -45°
+ * désignent alors le même bord de vent. */
+export function normalizeRelativeDeg(value: number): number {
+  return ((value + 180) % 360 + 360) % 360 - 180;
+}
+
+/** Angle relatif affiché sans signe, avec normalisation 315° -> 45°. */
+export function formatRelativeAngle(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '--';
+  }
+  return `${Math.round(Math.abs(normalizeRelativeDeg(value)))}°`;
+}
+
 /** Point sur un cercle : 0° en haut, sens horaire. */
 export function polarToXY(
   cx: number,

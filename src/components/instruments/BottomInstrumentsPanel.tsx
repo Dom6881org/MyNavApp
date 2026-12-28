@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { NavigationData } from '../../types';
+import { formatRelativeAngle } from '../../utils/instrumentPrimitives';
 import InstrumentCard from './InstrumentCard';
 import WindDial from './WindDial';
 import WindNeedleSwitch from './WindNeedleSwitch';
@@ -66,7 +67,7 @@ const BottomInstrumentsPanel: React.FC<BottomInstrumentsPanelProps> = ({ data })
             </span>
             <span className="helm-readout">
               <span className="helm-readout-lbl">AWA</span>
-              <strong className="wind-apparent">{awa === null ? '--' : `${Math.round(Math.abs(awa))}°`}</strong>
+              <strong className="wind-apparent">{formatRelativeAngle(awa)}</strong>
             </span>
           </div>
         </div>

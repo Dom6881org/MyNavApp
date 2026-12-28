@@ -31,7 +31,7 @@ describe('WindDial #218 : vent vrai lisible', () => {
       <WindDial twdDeg={261} twsKts={12} awaDeg={80} twaDeg={-45} mode="true" />
     );
     expect(container.querySelector('svg.wind-dial')?.getAttribute('aria-label')).toContain(
-      'True wind 315'
+      'True wind -45'
     );
     expect(screen.getByTestId('wind-dial-tws').textContent).toBe('12 kt');
     expect(screen.getByTestId('wind-dial-twa').textContent).toBe('45°');
@@ -90,6 +90,16 @@ describe('WindDial #218 : vent vrai lisible', () => {
     expect(screen.queryByText('10°')).toBeNull();
     expect(screen.getByTestId('wind-dial-tws').textContent).toBe('8 kt');
     expect(screen.getByTestId('wind-dial-twa').textContent).toBe('60°');
+  });
+
+  it('normalise les angles relatifs 0..360 pour l’affichage', () => {
+    const { container } = render(
+      <WindDial twdDeg={null} twsKts={12} awaDeg={315} twaDeg={320} />
+    );
+    expect(screen.getByTestId('wind-dial-twa').textContent).toBe('40°');
+    const label = container.querySelector('svg.wind-dial')?.getAttribute('aria-label') ?? '';
+    expect(label).toContain('Apparent wind -45');
+    expect(label).toContain('TWA 40 degrees');
   });
 
   it('conserve les wedges remplis 0-50° : bâbord rouge, tribord vert', () => {
