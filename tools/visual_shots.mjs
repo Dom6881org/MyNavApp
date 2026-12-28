@@ -18,7 +18,7 @@ const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:3001';
 const WAIT_MS = Number(process.env.WAIT_MS ?? 8000);
 const OUT = 'shots';
 
-const VIEWS = ['helm', 'helm-half', 'helm-numeric', 'helm-wind', 'helm-wind-small', 'helm-speed', 'helm-speed-small', 'helm-speed-numeric', 'helm-time', 'helm-depth', 'helm-depth-small', 'helm-position', 'coastal', 'coastal-numeric', 'coastal-anchor', 'coastal-quit', 'coastal-muted', 'coastal-small', 'overview', 'prep', 'legacy'];
+const VIEWS = ['helm', 'helm-half', 'helm-numeric', 'helm-wind', 'helm-wind-small', 'helm-speed', 'helm-speed-small', 'helm-speed-numeric', 'helm-time', 'helm-depth', 'helm-depth-small', 'helm-position', 'coastal', 'coastal-numeric', 'coastal-anchor', 'coastal-quit', 'coastal-muted', 'coastal-small', 'overview', 'overview-small', 'prep', 'legacy'];
 const THEMES = ['dark', 'light', 'night'];
 
 // Vues dérivées : capture d'un état interactif de la vue HELM.
@@ -91,6 +91,9 @@ const DERIVED = {
   'helm-wind-small': { viewport: { width: 1100, height: 600 }, click: 'helm-compact-wind' },
   // #217 : cadran vitesse en fenêtre réduite, switch et readouts entiers.
   'helm-speed-small': { viewport: { width: 1100, height: 600 }, click: 'helm-compact-sog' },
+  // #220 : bandeau OVERVIEW en fenêtre réduite (1100×600).
+  'overview-small': { ui: 'overview', viewport: { width: 1100, height: 600 } },
+
   // ===== Reset COASTAL (#186) : vues dérivées de la vue arrrivée au
   // mouillage — 3 colonnes VENT/PROFONDEUR/CARTE, 0 m en bas. =====
   // Segment NUMÉRIQUE du switch vent : TWS énorme + AWS/TWA/AWA.
