@@ -28,9 +28,15 @@ La migration de Leaflet vers MapLibre est traitée par une issue séparée. Un s
 
 ### 3. Source nautique et licences
 
-Open Waters Seamap est la candidate préférée pour regrouper fond, bathymétrie et seamarks. Son adoption est conditionnée à la validation explicite par Dom des licences et attributions : le site indique ODbL tandis que le dépôt indique CC-BY 4.0 pour les tuiles.
+Dom a choisi Open Waters Seamap le 28/12, sous réserve de validation des licences et attributions. La [page de licences Open Waters](https://openwaters.io/license) indique que les tuiles sont ODbL et que le service hébergé est gratuit pour un usage non commercial, avec attribution et avertissement « not for navigational use ». Le [dépôt Seamap](https://github.com/openwatersio/seamap) conserve une formulation CC-BY 4.0 et propose une archive PMTiles mondiale pour le hors-ligne.
 
-Si cette validation échoue, la cible de repli est une base OpenMapTiles ou Protomaps avec une source nautique séparée, elle aussi validée. Aucune ambiguïté de licence n'est masquée dans le code.
+Avant l'implémentation, #211 doit documenter :
+- les droits de téléchargement groupé, d'extraction et de réhébergement hors ligne des tuiles et de l'archive PMTiles ;
+- les termes des sources bathymétriques, dont certaines interdisent la revente ;
+- la permission de réhébergement de la feuille de sprites et des symboles nautiques, exclus du package style MIT ;
+- les attributions et l'avertissement à afficher.
+
+Si ces conditions ne sont pas validées, la cible de repli est une base OpenMapTiles ou Protomaps avec une source nautique séparée, elle aussi validée. Aucune ambiguïté de licence n'est masquée dans le code.
 
 ### 4. Stockage et cycle de vie
 
@@ -78,6 +84,7 @@ La carte reste un aide à la navigation parmi d'autres, pas une carte marine off
 - [Politique des tuiles OSM](https://operations.osmfoundation.org/policies/tiles/)
 - [Open Waters Seamap, dépôt](https://github.com/openwatersio/seamap)
 - [Open Waters Seamap, licences](https://openwaters.io/charts/seamap/)
+- [Page des licences Open Waters](https://openwaters.io/license)
 - [CLI PMTiles](https://docs.protomaps.com/pmtiles/cli)
 - [PMTiles pour MapLibre](https://docs.protomaps.com/pmtiles/maplibre)
 - [Plugin MapLibre Offline PMTiles](https://github.com/makinacorpus/maplibre-offline-pmtiles/blob/main/README.md)
