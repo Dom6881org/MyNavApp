@@ -24,13 +24,13 @@ const COL_W = COL_X1 - COL_X0;
 const BASE_Y = 560;
 const VB_W = 240;
 
-export interface DepthScale {
+interface DepthScale {
   scaleMax: number;
   extended: boolean;
 }
 
 /** Échelle adaptative commune : ×2 dès que la profondeur dépasse 15 m. */
-export function getDepthScale(depth: number | null): DepthScale {
+function getDepthScale(depth: number | null): DepthScale {
   const scaleMax = depth !== null && depth > BASE_MAX ? EXTENDED_MAX : BASE_MAX;
   return { scaleMax, extended: scaleMax === EXTENDED_MAX };
 }
