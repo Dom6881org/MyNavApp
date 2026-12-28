@@ -18,7 +18,7 @@ const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:3001';
 const WAIT_MS = Number(process.env.WAIT_MS ?? 8000);
 const OUT = 'shots';
 
-const VIEWS = ['helm', 'helm-half', 'helm-numeric', 'helm-wind', 'helm-wind-small', 'helm-speed', 'helm-speed-small', 'helm-speed-numeric', 'helm-time', 'helm-depth', 'helm-position', 'coastal', 'coastal-numeric', 'coastal-anchor', 'coastal-quit', 'coastal-muted', 'coastal-small', 'overview', 'prep', 'legacy'];
+const VIEWS = ['helm', 'helm-half', 'helm-numeric', 'helm-wind', 'helm-wind-small', 'helm-speed', 'helm-speed-small', 'helm-speed-numeric', 'helm-time', 'helm-depth', 'helm-depth-small', 'helm-position', 'coastal', 'coastal-numeric', 'coastal-anchor', 'coastal-quit', 'coastal-muted', 'coastal-small', 'overview', 'prep', 'legacy'];
 const THEMES = ['dark', 'light', 'night'];
 
 // Vues dérivées : capture d'un état interactif de la vue HELM.
@@ -78,6 +78,8 @@ const DERIVED = {
     await page.getByTestId('helm-compact-depth').click();
     await page.waitForTimeout(500);
   },
+  // #219 : colonne de profondeur HELM en fenêtre réduite (1100×600).
+  'helm-depth-small': { viewport: { width: 1100, height: 600 }, click: 'helm-compact-depth' },
   // #184 retour n°21-quater : position au central — lignes cadrées
   // LAT / LON / GPS (qualité du signal, pas de switch).
   'helm-position': async (page) => {

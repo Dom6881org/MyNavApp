@@ -15,6 +15,7 @@ import WindNumericGrid from './WindNumericGrid';
 import SpeedGauge from './SpeedGauge';
 import FramedReadouts from './FramedReadouts';
 import InstrumentCard from './InstrumentCard';
+import DepthInstrument, { DepthScaleBadge } from './DepthInstrument';
 
 /** Panneau HELM (refonte instruments, Phase 1 — #158) : instrument
  * central commutable en grand + colonne de tuiles digitales.
@@ -93,6 +94,8 @@ const HelmPanel: React.FC<HelmPanelProps> = ({ data, onResetMaxSpeed }) => {
   const awa = data.apparentWind?.angleDegrees ?? null;
   const depth = data.depth?.depth ?? null;
   const waterTemp = data.depth?.temperature ?? null;
+  const alarmDepth = data.depth?.alarmDepth ?? null;
+  const sensorAlarm = data.depth?.alarm ?? false;
   // #182 retour n°13 : heure + position remplacent la bande d'état en HELM
   const localTime = data.gpsTime?.localTime ?? null;
   const utcTime = data.gpsTime?.utcTime ?? null;
@@ -209,23 +212,13 @@ const HelmPanel: React.FC<HelmPanelProps> = ({ data, onResetMaxSpeed }) => {
         />
       </div>
     ) : central === 'depth' ? (
-      <div className="helm-central-value">
-        <FramedReadouts
-          data-testid="helm-central-numeric"
-          rows={[
-            {
-              label: 'DEPTH',
-              labelClass: 'lbl-depth',
-              value: depth === null ? '--' : depth.toFixed(1),
-              unit: 'm'
-            },
-            {
-              label: 'TEMP',
-              value: waterTemp === null ? '--' : waterTemp.toFixed(1),
-              unit: '°C',
-              secondary: true
-            }
-          ]}
+      <div className="helm-central-value helm-depth-central" data-testid="helm-central-depth">
+        <DepthInstrument
+          depth={depth}
+          temperature={waterTemp}
+          alarmDepth={alarmDepth}
+          sensorAlarm={sensorAlarm}
+          testIdPrefix="helm-depth"
         />
       </div>
     ) : central === 'time' ? (
@@ -374,7 +367,8 @@ const HelmPanel: React.FC<HelmPanelProps> = ({ data, onResetMaxSpeed }) => {
         </div>
       );
     }
-    // depth / time / position : vue numérique cadrée, pas de switch
+    // depth reprend la colonne COASTAL partagée (#219) ; time / position
+    // restent en vue numérique cadrée, sans switch.
     return framedNumeric;
   };
 
@@ -454,7 +448,11 @@ const HelmPanel: React.FC<HelmPanelProps> = ({ data, onResetMaxSpeed }) => {
         <InstrumentCard
           title={centralTitle}
           hideToggle
-          headerPrefix={modeSwitch}
+          headerPrefix={central === 'depth' ? (
+            <DepthScaleBadge depth={depth} testId="helm-depth-scale-badge" />
+          ) : (
+            modeSwitch
+          )}
         >
           {renderCentral()}
         </InstrumentCard>
