@@ -5,7 +5,7 @@ import WindDial from './WindDial';
 /** #218 : TWS et TWA du vent vrai sur le cadran, TWD retiré de la rosace,
  * aiguille sans repli silencieux et indisponibilité explicite. */
 
-describe('WindDial #218 — vent vrai lisible', () => {
+describe('WindDial #218 : vent vrai lisible', () => {
   it('affiche TWS et TWA du vent vrai sur le cadran, sans vignette TWD', () => {
     const { container } = render(
       <WindDial twdDeg={261} twsKts={12} awaDeg={80} twaDeg={-45} />
@@ -37,7 +37,7 @@ describe('WindDial #218 — vent vrai lisible', () => {
     expect(screen.getByTestId('wind-dial-twa').textContent).toBe('45°');
   });
 
-  it('masque l’aiguille VRAI si TWA manque au lieu de 재plier sur AWA', () => {
+  it('masque l’aiguille VRAI si TWA manque au lieu de replier sur AWA', () => {
     const { container } = render(
       <WindDial twdDeg={261} twsKts={12} awaDeg={80} twaDeg={null} mode="true" />
     );
