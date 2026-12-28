@@ -199,6 +199,7 @@ const HelmPanel: React.FC<HelmPanelProps> = ({ data, onResetMaxSpeed }) => {
                   className="speed-max-reset"
                   onClick={onResetMaxSpeed}
                   title="Reset session max speed"
+                  aria-label="Reset session max speed"
                 >
                   RESET
                 </button>
@@ -293,9 +294,9 @@ const HelmPanel: React.FC<HelmPanelProps> = ({ data, onResetMaxSpeed }) => {
     }
     if (central === 'speed') {
       if (effectiveMode === 'dial') {
-        /* #184 retour n°21-quater : jauge legacy du Speedometer en
-           grand au central (aiguilles STW/SOG, marque MAX, readouts,
-           ligne MAX + RESET). */
+        /* #217 : cadran vitesse façon moto validé par Dom — arc 240°,
+           SOG cyan + lecture digitale, STW ambre, MAX rouge + RESET.
+           STW absent reste explicite, jamais de repli STW = SOG. */
         return (
           <div className="helm-central-value">
             <div className="helm-speed-stage">

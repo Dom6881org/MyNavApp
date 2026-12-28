@@ -55,6 +55,35 @@ class NmeaParserTests(unittest.TestCase):
         self.assertIsNone(malformed)
         self.assertIsNone(parse_nmea_sentence(sentence("GPGSA,A,3,,,,,,,,,,,,,1.8,1.0,1.5")))
 
+    def test_parses_vhw_water_speed_in_knots_without_touching_sog(self) -> None:
+        result = parse_nmea_sentence(sentence(
+            "WIVHW,214.7,T,214.7,M,5.5,N,10.2,K"
+        ))
+        self.assertIsNotNone(result)
+        assert result is not None
+        self.assertEqual(result["speed"]["stw"], 5.5)
+        self.assertIsNone(result["speed"]["speed"])
+        self.assertIsNone(result["speed"]["sog"])
+        self.assertIsNone(result["speed"]["maxSpeed"])
+        self.assertIsNone(result["speed"]["averageSpeed"])
+
+    def test_parses_vhw_water_speed_from_kmh_when_knots_are_missing(self) -> None:
+        result = parse_nmea_sentence(sentence(
+            "WIVHW,214.7,T,214.7,M,,N,10.2,K"
+        ))
+        self.assertIsNotNone(result)
+        assert result is not None
+        self.assertAlmostEqual(result["speed"]["stw"], 10.2 / 1.852)
+
+    def test_rejects_invalid_vhw_water_speed(self) -> None:
+        self.assertIsNone(parse_nmea_sentence(sentence(
+            "WIVHW,214.7,T,214.7,M,-1.0,N,10.2,K"
+        )))
+        self.assertIsNone(parse_nmea_sentence(sentence(
+            "WIVHW,214.7,T,214.7,M,abc,N,10.2,K"
+        )))
+        self.assertIsNone(parse_nmea_sentence(sentence("WIVHW,214.7,T")))
+
 
 if __name__ == "__main__":
     unittest.main()
