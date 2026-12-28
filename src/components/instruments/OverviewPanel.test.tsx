@@ -28,6 +28,7 @@ describe('OverviewPanel / InstrumentBand #220', () => {
   it('affiche les tuiles et RÉEL par défaut avec TWS/TWA', () => {
     render(<OverviewPanel data={data()} />);
     expect(screen.getByTestId('overview-position').textContent).toContain("42°30.000'N");
+    expect(screen.getByTestId('overview-position').textContent).toContain("3°6.000'E");
     expect(screen.getByTestId('overview-course').textContent).toContain('5.0 kn');
     expect(screen.getByTestId('overview-course').textContent).toContain('137°');
     expect(screen.getByTestId('overview-wind').textContent).toContain('WIND · RÉEL');

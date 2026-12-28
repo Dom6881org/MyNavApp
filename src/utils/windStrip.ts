@@ -17,7 +17,7 @@ export const WIND_STRIP_MODE_LABELS: Record<WindStripMode, string> = {
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-/** Direction absolue normalisée, sansReuse du vent de prévision. */
+/** Direction absolue normalisée, sans réutiliser le vent de prévision. */
 export function formatAbsoluteAngle(value: number | null | undefined): string {
   if (!isFiniteNumber(value)) return '--';
   return `${Math.round(normalizeDeg(value))}°`;
