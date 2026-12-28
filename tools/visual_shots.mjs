@@ -18,7 +18,7 @@ const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:3001';
 const WAIT_MS = Number(process.env.WAIT_MS ?? 8000);
 const OUT = 'shots';
 
-const VIEWS = ['helm', 'helm-half', 'helm-numeric', 'helm-wind', 'helm-wind-small', 'helm-speed', 'helm-speed-numeric', 'helm-time', 'helm-depth', 'helm-position', 'coastal', 'coastal-numeric', 'coastal-anchor', 'coastal-quit', 'coastal-muted', 'coastal-small', 'overview', 'prep', 'legacy'];
+const VIEWS = ['helm', 'helm-half', 'helm-numeric', 'helm-wind', 'helm-wind-small', 'helm-speed', 'helm-speed-small', 'helm-speed-numeric', 'helm-time', 'helm-depth', 'helm-position', 'coastal', 'coastal-numeric', 'coastal-anchor', 'coastal-quit', 'coastal-muted', 'coastal-small', 'overview', 'prep', 'legacy'];
 const THEMES = ['dark', 'light', 'night'];
 
 // Vues dérivées : capture d'un état interactif de la vue HELM.
@@ -49,8 +49,8 @@ const DERIVED = {
       .click();
     await page.waitForTimeout(500);
   },
-  // #184 retour n°21-quater : vitesse au central en jauge legacy
-  // (aiguilles STW/SOG, marque MAX, readouts + RESET).
+  // #217 : vitesse au central en cadran moto validé
+  // (SOG cyan + digital, STW ambre, MAX rouge + RESET).
   'helm-speed': async (page) => {
     await page.getByTestId('helm-compact-sog').click();
     await page.waitForTimeout(500);
@@ -87,6 +87,8 @@ const DERIVED = {
   // #180 retour n°11 : fenêtre réduite (écran du bord) — le cadran doit
   // se réduire pour rester ENTIER (pas de rognage, pas d'onglets perdus).
   'helm-wind-small': { viewport: { width: 1100, height: 600 }, click: 'helm-compact-wind' },
+  // #217 : cadran vitesse en fenêtre réduite, switch et readouts entiers.
+  'helm-speed-small': { viewport: { width: 1100, height: 600 }, click: 'helm-compact-sog' },
   // ===== Reset COASTAL (#186) : vues dérivées de la vue arrrivée au
   // mouillage — 3 colonnes VENT/PROFONDEUR/CARTE, 0 m en bas. =====
   // Segment NUMÉRIQUE du switch vent : TWS énorme + AWS/TWA/AWA.
