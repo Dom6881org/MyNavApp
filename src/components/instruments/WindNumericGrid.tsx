@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatRelativeAngle } from '../../utils/instrumentPrimitives';
 
 /** Grille numérique VENT (#188, retours v5) : les QUATRE valeurs TWS /
  * TWA / AWS / AWA de MÊME taille en 2×2 aérée — fini le TWS géant avec
@@ -17,8 +18,7 @@ interface WindNumericGridProps {
 
 const WindNumericGrid: React.FC<WindNumericGridProps> = ({ tws, twa, aws, awa, testId }) => {
   const kt = (value: number | null) => (value === null ? '--' : `${value.toFixed(0)} kt`);
-  const deg = (value: number | null) =>
-    value === null ? '--' : `${Math.round(Math.abs(value))}°`;
+  const deg = formatRelativeAngle;
 
   const cell = (label: string, value: string, side: 'true' | 'apparent') => (
     <span className="helm-wind-cell" key={label}>
