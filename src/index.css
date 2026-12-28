@@ -2790,3 +2790,124 @@ button.helm-tile.active:focus-visible {
   font-size: 0.7rem;
   letter-spacing: 0.2em;
 }
+
+
+/* ===== #220 : bandeau COASTAL/OVERVIEW et switch vent ===== */
+.instrument-band {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.55rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+}
+
+.instrument-band-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.instrument-band-header strong {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  color: var(--text-primary);
+}
+
+.instrument-band-header span {
+  font-size: 0.6rem;
+  color: var(--text-secondary);
+}
+
+.instrument-band-grid {
+  width: 100%;
+}
+
+.wind-strip-tile {
+  gap: 0.3rem;
+  padding: 0.45rem 0.4rem;
+}
+
+.wind-strip-label {
+  font-size: 0.62rem;
+  text-align: center;
+}
+
+.wind-strip-switch {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+}
+
+.wind-strip-switch button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 3px 2px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.52rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wind-strip-switch button.active {
+  border-color: var(--accent-color);
+  background: var(--accent-color);
+  color: #fff;
+}
+
+.theme-night .wind-strip-switch button.active {
+  color: #000;
+}
+
+.wind-strip-switch button:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 1px;
+}
+
+.wind-strip-value {
+  font-size: 1.15rem;
+  white-space: nowrap;
+}
+
+.wind-strip-real {
+  color: var(--warning-color);
+}
+
+.wind-strip-apparent {
+  color: var(--accent-color);
+}
+
+.wind-strip-value.unavailable {
+  color: var(--text-secondary);
+}
+
+.wind-strip-detail {
+  font-size: 0.58rem;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--text-secondary);
+  white-space: normal;
+}
+
+.wind-strip-tile.fallback {
+  border-color: var(--warning-color);
+}
+
+.wind-strip-tile.fallback .wind-strip-detail {
+  color: var(--warning-color);
+}
+
+.theme-light .wind-strip-real,
+.theme-light .wind-strip-tile.fallback .wind-strip-detail {
+  color: #b26a00;
+}
+
+.theme-night .wind-strip-real,
+.theme-night .wind-strip-tile.fallback .wind-strip-detail {
+  color: #e0a020;
+}

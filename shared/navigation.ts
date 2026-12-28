@@ -24,6 +24,11 @@ export interface ApparentWindData {
   speedKnots: number;
 }
 
+export interface TrueWindData extends ApparentWindData {
+  /** Direction absolue du vent vrai, si une source dédiée la fournit. */
+  directionDegrees?: number;
+}
+
 export interface WindForecastStatus {
   isLoading: boolean;
   error: string | null;
@@ -61,7 +66,7 @@ export interface NavigationData {
   speed: SpeedData | null;
   wind: WindData | null;
   apparentWind: ApparentWindData | null;
-  trueWind: ApparentWindData | null;
+  trueWind: TrueWindData | null;
   windGrid: WindForecastPoint[];
   windForecastStatus: WindForecastStatus;
   compass: CompassData | null;
