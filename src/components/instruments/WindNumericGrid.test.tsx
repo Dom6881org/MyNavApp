@@ -24,6 +24,17 @@ describe('WindNumericGrid (#188 v5)', () => {
     expect(container.querySelectorAll('.wind-apparent').length).toBe(2);
   });
 
+  it('normalise les angles relatifs 0..360 avant affichage', () => {
+    render(
+      <WindNumericGrid tws={12} twa={320} aws={14} awa={315} testId="wind-numeric-relative" />
+    );
+    const grid = screen.getByTestId('wind-numeric-relative').textContent ?? '';
+    expect(grid).toContain('40°');
+    expect(grid).toContain('45°');
+    expect(grid).not.toContain('320°');
+    expect(grid).not.toContain('315°');
+  });
+
   it('sans données : double tiret partout, sans crash', () => {
     render(<WindNumericGrid tws={null} twa={null} aws={null} awa={null} testId="wind-numeric" />);
     expect(screen.getAllByText('--').length).toBe(4);

@@ -1,38 +1,32 @@
 import React from 'react';
-import { normalizeDeg, polarToXY } from '../../utils/instrumentPrimitives';
+import { formatRelativeAngle, normalizeDeg, normalizeRelativeDeg, polarToXY } from '../../utils/instrumentPrimitives';
 import type { WindNeedleMode } from '../../utils/instrumentMode';
 
-/** Cadran de vent RELATIF AU BATEAU, façon Raymarine (#188, retour
- * terrain Dom : « je préfère que le cadran soit positionné en relatif
- * par rapport au bateau » — maquette v4 validée).
+/** Cadran de vent RELATIF AU BATEAU, façon Raymarine (#188).
  *
- * L'ancien cadran (#176/#177) était nord-en-haut : aiguille à la
- * provenance (TWD) sur cardinals N/E/S/W, silhouette « proue au nord »
- * quel que soit le cap réel, et une vignette TWD sans étiquette (le
- * fameux « 135 » incompréhensible). Désormais :
+ * Rose proue-en-haut, wedges rouge bâbord / vert tribord et aiguille
+ * exprimée par rapport à la proue. Le mode APPARENT (AWA) ou VRAI (TWA)
+ * est partagé via mynav:wind-needle.
  *
- * - Rose RELATIVE proue-en-haut : chiffres 30/60/90/120 chaque bord +
- *   180 à la poupe, graduations tous les 30° de 60° à 180° (le secteur
- *   0-50° est marqué par les wedges) ; plus de cardinals.
- * - WEDGES REMPLIS 0-50° rouge bâbord / vert tribord, bande épaisse
- *   près de la jante (maquette v4 — remplace les arcs fins ±35°).
- * - AIGUILLE = angle du vent PAR RAPPORT À LA PROUE : apparent (AWA)
- *   par défaut ou vrai (TWA) selon le mode, avec repli sur l'autre bord
- *   si la donnée sélectionnée manque (mode partagé mynav:wind-needle,
- *   switch APPARENT | VRAI dans le header des cartes — #184).
- * - TWD ÉTIQUETÉ en vignette au-dessus du bateau + TWS en boîte.
+ * #218 : TWS et TWA du vent vrai sont affichés directement sur le cadran,
+ * quels que soient le mode de l'aiguille et la direction absolue TWD.
+ * TWD n'est plus dessiné sur la rosace pour éviter toute confusion avec
+ * le TWA relatif. Si la source de l'aiguille manque, elle est masquée et
+ * l'indisponibilité est explicitée au lieu d'un repli silencieux.
  *
- * ⚠️ Classes PROPRES (.wind-*) — leçon collision CSS #180. */
+ * Classes PROPRES (.wind-*) — leçon collision CSS #180. */
 
 interface WindDialProps {
-  /** Direction du vent vrai (degrés compas, origine) — vignette étiquetée. */
+  /** Direction absolue du vent vrai, conservée pour compatibilité API.
+   * Non affichée sur la rosace depuis #218 pour éviter la confusion avec TWA. */
   twdDeg: number | null;
   /** Force du vent vrai (nœuds). */
   twsKts: number | null;
-  /** Angle du vent APPARENT par rapport à la proue (signé, convention
-   * ApparentWindData : -180..180, négatif = bâbord). */
+  /** Angle du vent APPARENT par rapport à la proue (signé -180..180
+   * ou normalisé 0..360 ; négatif ou >180 = bâbord). */
   awaDeg?: number | null;
-  /** Angle du vent VRAI par rapport à la proue (signé, -180..180). */
+  /** Angle du vent VRAI par rapport à la proue (signé -180..180
+   * ou normalisé 0..360 ; affiché en angle relatif absolu). */
   twaDeg?: number | null;
   /** Aiguille sur l'apparent (défaut) ou le vrai — mode partagé/persisté. */
   mode?: WindNeedleMode;
@@ -66,7 +60,6 @@ function wedgePath(angleStart: number, angleEnd: number): string {
 }
 
 const WindDial: React.FC<WindDialProps> = ({
-  twdDeg,
   twsKts,
   awaDeg = null,
   twaDeg = null,
@@ -74,37 +67,16 @@ const WindDial: React.FC<WindDialProps> = ({
   size = 170,
   fill = false
 }) => {
-  const twd = twdDeg === null ? null : normalizeDeg(twdDeg);
   const awa = awaDeg ?? null;
   const twa = twaDeg ?? null;
 
-  // Aiguille : angle sélectionné selon le mode, repli sur l'autre bord
-  // de vent si la donnée manque — l'aria-label dit ce qui est VRAIMENT
-  // affiché (apparent ou vrai), pas ce qui était demandé.
-  let needleRaw: number | null = null;
-  let fromApparent: boolean;
-  if (mode === 'apparent') {
-    if (awa !== null) {
-      needleRaw = awa;
-      fromApparent = true;
-    } else if (twa !== null) {
-      needleRaw = twa;
-      fromApparent = false;
-    } else {
-      fromApparent = true;
-    }
-  } else {
-    if (twa !== null) {
-      needleRaw = twa;
-      fromApparent = false;
-    } else if (awa !== null) {
-      needleRaw = awa;
-      fromApparent = true;
-    } else {
-      fromApparent = false;
-    }
-  }
+  // Aiguille : uniquement la source demandée. Pas de repli silencieux
+  // vers l'autre bord de vent : l'indisponibilité est explicitée (#218).
+  const needleRaw = mode === 'apparent' ? awa : twa;
+  const fromApparent = mode === 'apparent';
   const needle = needleRaw === null ? null : normalizeDeg(needleRaw);
+  const needleRelative = needleRaw === null ? null : normalizeRelativeDeg(needleRaw);
+  const twaDisplay = formatRelativeAngle(twa);
 
   // Rose relative : graduations tous les 30° de 60° à la poupe, chaque
   // bord (le secteur 0-50° est marqué par les wedges) ; 90/180 majeurs.
@@ -124,6 +96,27 @@ const WindDial: React.FC<WindDialProps> = ({
   const shaftStart = needle === null ? null : polarToXY(CX, CY, 34, needle);
   const shaftEnd = needle === null ? null : polarToXY(CX, CY, R - 28, needle);
 
+  const noWindData = twsKts === null && twa === null && awa === null;
+  const unavailableLabel = noWindData
+    ? 'no wind data'
+    : needle === null
+      ? mode === 'apparent'
+        ? 'apparent wind unavailable'
+        : 'true wind unavailable'
+      : 'true wind data incomplete';
+  const ariaLabel =
+    needleRelative === null
+      ? noWindData
+        ? 'Wind dial, no wind data'
+        : 'Wind dial, ' + (mode === 'apparent' ? 'apparent' : 'true') + ' wind angle unavailable'
+      : (fromApparent ? 'Apparent' : 'True') +
+        ' wind ' +
+        Math.round(needleRelative) +
+        ' degrees relative to the bow, TWS ' +
+        (twsKts === null ? 'unavailable' : twsKts.toFixed(0) + ' knots') +
+        ', TWA ' +
+        (twa === null ? 'unavailable' : Math.round(Math.abs(normalizeRelativeDeg(twa))) + ' degrees relative to the bow');
+
   return (
     <svg
       className="wind-dial"
@@ -131,15 +124,7 @@ const WindDial: React.FC<WindDialProps> = ({
       width={fill ? '100%' : size}
       height={fill ? '100%' : size}
       role="img"
-      aria-label={
-        needle === null
-          ? twd === null
-            ? 'Wind dial, no wind data'
-            : 'Wind dial, no wind angle data'
-          : `${fromApparent ? 'Apparent' : 'True'} wind ${Math.round(
-              needle
-            )} degrees relative to the bow, ${twsKts?.toFixed(0) ?? '--'} knots`
-      }
+      aria-label={ariaLabel}
     >
       {/* Virole pleine : fond marin, contour — comme le compas HELM */}
       <circle cx={CX} cy={CY} r={R} className="wind-dial-virole" />
@@ -211,33 +196,30 @@ const WindDial: React.FC<WindDialProps> = ({
         className="wind-boat"
       />
 
-      {/* Vignette TWD ÉTIQUETÉE : l'angle compas du vent vrai reste
-          disponible, sans ambiguïté (retour Dom « le 135 ? »). */}
-      {twd !== null && (
-        <>
-          <text x={CX} y={CY - 52} textAnchor="middle" className="wind-dial-twd-label">
-            TWD
-          </text>
-          <text
-            x={CX}
-            y={CY - 40}
-            textAnchor="middle"
-            className="wind-dial-twd"
-            data-testid="wind-dial-twd"
-          >
-            {`${Math.round(twd)}°`}
-          </text>
-        </>
-      )}
-      <rect x={CX - 34} y={CY + 28} width={68} height={28} rx={6} className="wind-dial-box" />
-      <text x={CX} y={CY + 48} textAnchor="middle" className="wind-dial-tws">
-        {twsKts === null ? '--' : `${twsKts.toFixed(0)} kt`}
+      {/* #218 : TWS et TWA du vent vrai directement sur le cadran.
+          TWD reste dans l'API pour compatibilité mais n'est plus affiché
+          sur la rosace, pour ne pas le confondre avec le TWA relatif. */}
+      <text x={CX} y={CY - 69} textAnchor="middle" className="wind-dial-true-label">
+        VENT VRAI
+      </text>
+      <text x={CX} y={CY - 53} textAnchor="middle" className="wind-dial-true-readout">
+        <tspan className="wind-dial-true-readout-label">TWS </tspan>
+        <tspan className="wind-dial-true-value" data-testid="wind-dial-tws">
+          {twsKts === null ? '--' : twsKts.toFixed(0) + ' kt'}
+        </tspan>
+      </text>
+      <text x={CX} y={CY - 38} textAnchor="middle" className="wind-dial-true-readout">
+        <tspan className="wind-dial-true-readout-label">TWA </tspan>
+        <tspan className="wind-dial-true-value" data-testid="wind-dial-twa">
+          {twaDisplay}
+        </tspan>
+      </text>
+      <text x={CX} y={CY + 45} textAnchor="middle" className="wind-dial-mode-label">
+        {mode === 'true' ? 'AIGUILLE · VRAI (TWA)' : 'AIGUILLE · APPARENT (AWA)'}
       </text>
 
-      {/* Sans angle de vent NI TWD : message DANS le cadran, en bas
-          (retour terrain Dom, image 2). Si seul l'angle manque, le
-          cadran affiche TWD + TWS sans aiguille — pas de message. */}
-      {needle === null && twd === null && (
+      {/* #218 : une indisponibilité explicite, jamais de valeur incohérente. */}
+      {(needle === null || twsKts === null || twa === null) && (
         <text
           x={CX}
           y={CY + 76}
@@ -245,7 +227,7 @@ const WindDial: React.FC<WindDialProps> = ({
           className="wind-no-data"
           data-testid="wind-no-data"
         >
-          no wind data
+          {unavailableLabel}
         </text>
       )}
     </svg>

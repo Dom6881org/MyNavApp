@@ -4,6 +4,8 @@ import {
   formatInstrumentValue,
   needlePoints,
   normalizeDeg,
+  normalizeRelativeDeg,
+  formatRelativeAngle,
   polarToXY,
   roseRotationDeg,
   tickMarks
@@ -17,6 +19,22 @@ describe('instrumentPrimitives', () => {
       expect(normalizeDeg(720)).toBe(0);
       expect(normalizeDeg(-90)).toBe(270);
       expect(normalizeDeg(-1)).toBeCloseTo(359, 5);
+    });
+  });
+
+  describe('angles relatifs', () => {
+    it('normalise les angles 0..360 en angle signé relatif à la proue', () => {
+      expect(normalizeRelativeDeg(315)).toBe(-45);
+      expect(normalizeRelativeDeg(-45)).toBe(-45);
+      expect(normalizeRelativeDeg(320)).toBe(-40);
+      expect(normalizeRelativeDeg(45)).toBe(45);
+    });
+
+    it('formate la valeur absolue relative sans exposition du TWD', () => {
+      expect(formatRelativeAngle(315)).toBe('45°');
+      expect(formatRelativeAngle(320)).toBe('40°');
+      expect(formatRelativeAngle(-45)).toBe('45°');
+      expect(formatRelativeAngle(null)).toBe('--');
     });
   });
 

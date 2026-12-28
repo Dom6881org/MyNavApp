@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { NavigationData } from '../../types';
-import { normalizeDeg } from '../../utils/instrumentPrimitives';
+import { formatRelativeAngle, normalizeDeg } from '../../utils/instrumentPrimitives';
 import {
   readWindNeedleMode,
   writeWindNeedleMode,
@@ -364,11 +364,11 @@ const HelmPanel: React.FC<HelmPanelProps> = ({ data, onResetMaxSpeed }) => {
             </span>
             <span className="helm-readout">
               <span className="helm-readout-lbl">TWA</span>
-              <strong className="wind-true">{twa === null ? '--' : `${Math.round(Math.abs(twa))}°`}</strong>
+              <strong className="wind-true">{formatRelativeAngle(twa)}</strong>
             </span>
             <span className="helm-readout">
               <span className="helm-readout-lbl">AWA</span>
-              <strong className="wind-apparent">{awa === null ? '--' : `${Math.round(Math.abs(awa))}°`}</strong>
+              <strong className="wind-apparent">{formatRelativeAngle(awa)}</strong>
             </span>
           </div>
         </div>
@@ -396,7 +396,7 @@ const HelmPanel: React.FC<HelmPanelProps> = ({ data, onResetMaxSpeed }) => {
       return {
         label: 'TWS',
         value: tws === null ? '--' : tws.toFixed(0),
-        sub: twa === null ? 'no wind' : `kt · TWA ${Math.round(Math.abs(twa))}°`,
+        sub: twa === null ? 'no wind' : `kt · TWA ${formatRelativeAngle(twa)}`,
         testid: 'helm-compact-wind',
         name: 'VENT'
       };
