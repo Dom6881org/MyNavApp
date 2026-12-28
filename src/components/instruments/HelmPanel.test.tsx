@@ -265,7 +265,7 @@ describe('HelmPanel', () => {
     expect(screen.getByTestId('helm-compact-time').className).toContain('active');
   });
 
-  it('#184 : PROFONDEUR au centre — PAS de switch, lignes cadrées DEPTH + TEMP', () => {
+  it('#219 : PROFONDEUR au centre reprend la colonne COASTAL partagée', () => {
     const depthData = data({
       depth: {
         depth: 24.6,
@@ -278,13 +278,37 @@ describe('HelmPanel', () => {
     fireEvent.click(screen.getByTestId('helm-compact-depth'));
     expect(screen.getByTestId('instrument-DEPTH')).toBeTruthy();
     expect(screen.queryByTestId('helm-mode-switch')).toBeNull();
-    const numeric = screen.getByTestId('helm-central-numeric');
-    expect(numeric.textContent).toContain('DEPTH');
-    expect(numeric.textContent).toContain('24.6');
-    expect(numeric.textContent).toContain('m');
-    expect(numeric.textContent).toContain('TEMP');
-    expect(numeric.textContent).toContain('18.2');
+    expect(screen.getByTestId('helm-depth-column')).toBeTruthy();
+    expect(screen.getByTestId('helm-depth-scale-badge').textContent).toContain('échelle ×2');
+    expect(screen.getByTestId('helm-depth-marker').getAttribute('data-depth')).toBe('24.6');
+    const foot = screen.getByTestId('helm-depth-foot').textContent ?? '';
+    expect(foot).toContain('TEMP');
+    expect(foot).toContain('18.2°');
+    expect(foot).toContain('ALARME');
+    expect(foot).toContain('2.0 m');
+    expect(screen.queryByTestId('helm-central-numeric')).toBeNull();
     expect(screen.getByTestId('helm-compact-depth').className).toContain('active');
+  });
+
+  it('#219 : alerte ≤ 2 m et alarme sonde reprennent le bandeau COASTAL', () => {
+    const { rerender } = render(
+      <HelmPanel data={data({ depth: { depth: 1.4, temperature: 16.8, alarm: false, alarmDepth: 2 } })} />
+    );
+    fireEvent.click(screen.getByTestId('helm-compact-depth'));
+    expect(screen.getByTestId('helm-depth-alert').textContent).toContain('TROP PEU PROFOND');
+    rerender(
+      <HelmPanel data={data({ depth: { depth: 8.0, temperature: 16.8, alarm: true, alarmDepth: 2 } })} />
+    );
+    expect(screen.getByTestId('helm-depth-alert').textContent).toContain('8.0 M');
+  });
+
+  it('#219 : profondeur, température et seuil absents sont explicites', () => {
+    render(<HelmPanel data={data({ depth: null })} />);
+    fireEvent.click(screen.getByTestId('helm-compact-depth'));
+    expect(screen.getByTestId('helm-depth-value').textContent).toContain('--');
+    expect(screen.getByTestId('helm-depth-unavailable').textContent).toContain('indisponible');
+    expect(screen.queryByTestId('helm-depth-marker')).toBeNull();
+    expect(screen.getByTestId('helm-depth-foot').textContent).toContain('2.0 m');
   });
 
   it('#184 : POSITION au centre — lignes cadrées LAT/LON + qualité GPS', () => {

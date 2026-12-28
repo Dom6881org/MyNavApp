@@ -2790,3 +2790,46 @@ button.helm-tile.active:focus-visible {
   font-size: 0.7rem;
   letter-spacing: 0.2em;
 }
+
+
+/* ===== #219 : profondeur HELM = COASTAL ===== */
+.depth-instrument {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.helm-depth-central {
+  align-items: stretch;
+}
+
+.helm-depth-central .depth-instrument {
+  justify-content: flex-start;
+}
+
+.helm-depth-central .coastal-depth-value strong {
+  font-size: clamp(2.6rem, 6vh, 4.2rem);
+}
+
+.depth-instrument .coastal-depth-stage {
+  min-height: 0;
+}
+
+.coastal-depth-unavailable text {
+  fill: var(--text-secondary);
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: var(--bg-secondary);
+  stroke-width: 3px;
+}
+
+/* Night conserve des zones et une alerte lisibles sans reprise en dur dark. */
+.theme-night .coastal-depth-zone-danger { fill: #a93232; }
+.theme-night .coastal-depth-zone-caution { fill: #e0a020; }
+.theme-night .coastal-depth-zone-safe { fill: #237e55; }
+.theme-night .coastal-depth-water { fill: #2aa7b0; opacity: 0.12; }
+.theme-night .coastal-depth-water.alarm { fill: #a93232; opacity: 0.20; }
+.theme-night .coastal-depth-alert { background: #a93232; }
+.theme-night .coastal-depth-value strong.alarm { color: #e06565; }

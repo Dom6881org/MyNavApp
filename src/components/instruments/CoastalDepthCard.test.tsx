@@ -54,4 +54,12 @@ describe('CoastalDepthCard — colonne 0 m en bas (#186)', () => {
     render(<CoastalDepthCard depth={2.4} temperature={17} sensorAlarm />);
     expect(screen.getByTestId('coastal-depth-alert')).toBeTruthy();
   });
+
+  it('données nulles : valeur, pied et message explicite', () => {
+    render(<CoastalDepthCard depth={null} temperature={null} alarmDepth={null} />);
+    expect(screen.getByTestId('coastal-depth-value').textContent).toContain('--');
+    expect(screen.getByTestId('coastal-depth-unavailable').textContent).toContain('indisponible');
+    expect(screen.getByTestId('coastal-depth-foot').textContent).toContain('2.0 m');
+    expect(screen.queryByTestId('coastal-depth-marker')).toBeNull();
+  });
 });
