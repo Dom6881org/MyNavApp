@@ -1174,11 +1174,13 @@ button.helm-tile.active:focus-visible {
   color: #12804d;
 }
 
-/* ===== #184 retour n°21-quater : demi-cadran compas LEGACY =====
-   Extraction du dial de Compass.tsx, classes DÉDIÉES .compass-half-*
-   (jamais .compass-dial ni .compass-cardinal — règles legacy App.css
-   qui cassent le rendu, leçons Phase 1 / #180). Couleurs marines
-   fixes : lisible dans les trois thèmes, comme CompassDial/WindDial. */
+/* ===== #216 demi-cadran compas — style du cadran COURSE-UP complet =====
+   Maquette validée par Dom le 28/12/2026 : viewBox 0 0 220 160,
+   anneau cx=110 cy=140 r=104 / rose r=88, rose tournée de -COG,
+   cardinaux ET degrés contre-rotés (E droit, S dans le cadre),
+   COG 22 px + HDG 14 px ambre DANS le cadran, proue/lubber rouges,
+   marque HDG ambre (#205). Classes DÉDIÉES .compass-half-* :
+   jamais .compass-dial ni .compass-cardinal (règles legacy App.css). */
 .compass-half {
   display: flex;
   flex-direction: column;
@@ -1196,7 +1198,6 @@ button.helm-tile.active:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  container-type: size;
 }
 
 .compass-half-svg {
@@ -1206,97 +1207,125 @@ button.helm-tile.active:focus-visible {
   max-width: 100%;
 }
 
+/* Virole extérieure fixe + rose, mêmes couleurs que .compass-courseup */
+.compass-half-outer-ring {
+  fill: #0d141c;
+  stroke: #263444;
+  stroke-width: 2;
+}
+
 .compass-half-ring {
-  fill: rgba(5, 19, 28, 0.35);
-  stroke: rgba(122, 172, 190, 0.25);
-  stroke-width: 1;
+  fill: none;
+  stroke: #33475c;
+  stroke-width: 1.5;
 }
 
 .compass-half-tick {
-  stroke: rgba(149, 180, 193, 0.48);
+  stroke: #5d7590;
   stroke-width: 1;
 }
 
 .compass-half-tick-major {
-  stroke: #aac4ce;
-  stroke-width: 1.8;
-}
-
-.compass-half-cardinal {
-  fill: #89a9b7;
-  font-size: 8px;
-  font-weight: 700;
-  text-anchor: middle;
-}
-
-.compass-half-needle {
-  fill: #40d3d6;
-}
-
-/* #205 : marque HDG courte sur le pourtour du 1/2 cadran */
-.compass-half-hdg-mark line {
-  stroke: #ffb020;
+  stroke: #4a5f74;
   stroke-width: 2;
 }
 
-/* Valeur du cap superposée au cadran (comme .compass-heading-value) */
-.compass-half-value {
-  position: absolute;
-  top: 62%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  color: #f3fbfd;
+/* Cardinaux contre-rotés au pourtour (rayon 97), comme le cadran complet */
+.compass-half-cardinal {
+  fill: #8fa3b0;
+  font-size: 13px;
   font-weight: 700;
-  font-size: min(20cqh, 7.5cqw);
-  font-variant-numeric: tabular-nums;
 }
 
-/* Lectures secondaires HDG/COG dessous */
-.compass-half-readings {
-  display: flex;
-  justify-content: center;
-  gap: 2.5rem;
-  width: 100%;
-  flex: 0 0 auto;
-  padding-top: 0.5rem;
+.compass-half-cardinal-n {
+  fill: #e8f1f5;
 }
 
-.compass-half-readings > div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.1rem;
-}
-
-.compass-half-readings span {
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #829eac;
-}
-
-.compass-half-readings strong {
-  font-size: 1.3rem;
+.compass-half-deg {
+  fill: #7d93a6;
+  font-size: 7px;
   font-weight: 600;
-  color: #dcecf1;
+}
+
+/* Proue et lubber rouges : le cap est TOUJOURS en haut */
+.compass-half-lubber {
+  stroke: #ff3b30;
+  stroke-width: 3;
+}
+
+.compass-half-needle {
+  fill: #ff3b30;
+}
+
+/* #182/#216 : les DEUX valeurs DANS le cadran */
+.compass-half-cog {
+  fill: #e8f1f5;
+  font-size: 22px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-/* Thème LIGHT du demi-cadran (palette legacy light d'App.css) */
-.theme-light .compass-half-value {
-  color: #183847;
+.compass-half-hdg {
+  fill: #ffb020;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-.theme-light .compass-half-readings span {
-  color: #587783;
+/* #205 : marque HDG courte ambre sur le pourtour */
+.compass-half-hdg-mark line {
+  stroke: #ffb020;
+  stroke-width: 2.5;
 }
 
-.theme-light .compass-half-readings strong {
-  color: #183847;
+/* Thème LIGHT : même palette que .compass-courseup */
+.theme-light .compass-half-outer-ring {
+  fill: #eef3f7;
+  stroke: #8fa3b0;
+}
+
+.theme-light .compass-half-ring {
+  stroke: #7d93a6;
+}
+
+.theme-light .compass-half-tick {
+  stroke: #7d93a6;
+}
+
+.theme-light .compass-half-tick-major {
+  stroke: #52697c;
+}
+
+.theme-light .compass-half-cardinal {
+  fill: #52697c;
+}
+
+.theme-light .compass-half-cardinal-n {
+  fill: #1a2530;
+}
+
+.theme-light .compass-half-deg {
+  fill: #7d93a6;
+}
+
+.theme-light .compass-half-cog {
+  fill: #1a2530;
+}
+
+.theme-light .compass-half-hdg {
+  fill: #b26a00;
 }
 
 .theme-light .compass-half-hdg-mark line {
   stroke: #b26a00;
+}
+
+.theme-light .compass-half-lubber {
+  stroke: #d63026;
+}
+
+.theme-light .compass-half-needle {
+  fill: #d63026;
 }
 
 /* ===== Stage du demi-cadran et de la jauge au central (#184) ===== */

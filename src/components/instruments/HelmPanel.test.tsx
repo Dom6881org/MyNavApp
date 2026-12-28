@@ -49,19 +49,16 @@ describe('HelmPanel', () => {
     expect(segments.find((b) => b.textContent === 'NUMÉRIQUE')?.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('#184 n°21-quater : segment 1/2 CADRAN -> demi-cadran legacy en grand', () => {
+  it('#216 : segment 1/2 CADRAN -> demi-cadran COURSE-UP, COG/HDG DANS le cadran', () => {
     render(<HelmPanel data={data()} />);
     clickSegment('1/2 CADRAN');
     expect(screen.getByTestId('compass-half')).toBeTruthy();
-    // cap superposé au cadran
-    expect(screen.getByTestId('compass-half-value').textContent).toBe('137°');
+    // mêmes valeurs que le cadran complet, embarquées dans le SVG
+    expect(screen.getByTestId('compass-half-value').textContent).toBe('COG : 137');
     const readings = screen.getByTestId('compass-half-readings').textContent ?? '';
-    expect(readings).toContain('HDG');
-    expect(readings).toContain('132°');
-    expect(readings).toContain('COG');
-    expect(readings).toContain('137°');
-    // le course-up a laissé la place
-    expect(screen.queryByText('COG : 137')).toBeNull();
+    expect(readings).toContain('HDG : 132°');
+    // pas de readouts externes legacy
+    expect(screen.queryByTestId('helm-compass-readouts')).toBeNull();
     // retour au cadran course-up
     clickSegment('CADRAN');
     expect(screen.getByText('COG : 137')).toBeTruthy();
