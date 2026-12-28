@@ -3,7 +3,7 @@
  *
  * Ouvre l'app servie par le serveur Python (dist/ + flux NMEA UDP) et prend
  * une capture par vue (helm/helm-wind/helm-wind-small/coastal/overview/prep/legacy) x thème
- * (dark/light) — 1440x900, ~8 s d'attente pour laisser arriver les données
+ * (dark/light/night) — 1440x900, ~8 s d'attente pour laisser arriver les données
  * NMEA et Leaflet s'initialiser.
  *
  * Usage (CI uniquement, playwright installé via npm i --no-save) :
@@ -19,7 +19,7 @@ const WAIT_MS = Number(process.env.WAIT_MS ?? 8000);
 const OUT = 'shots';
 
 const VIEWS = ['helm', 'helm-half', 'helm-numeric', 'helm-wind', 'helm-wind-small', 'helm-speed', 'helm-speed-numeric', 'helm-time', 'helm-depth', 'helm-position', 'coastal', 'coastal-numeric', 'coastal-anchor', 'coastal-quit', 'coastal-muted', 'coastal-small', 'overview', 'prep', 'legacy'];
-const THEMES = ['dark', 'light'];
+const THEMES = ['dark', 'light', 'night'];
 
 // Vues dérivées : capture d'un état interactif de la vue HELM.
 // 'helm-wind' = onglet VENT du central (reprise HELM #180, retour n°6 :

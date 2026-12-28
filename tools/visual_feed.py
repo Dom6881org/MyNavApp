@@ -5,7 +5,7 @@ Envoie en boucle des phrases NMEA 0183 valides (checksums corrects) en UDP
 vers le serveur MyNavApp, pour que les instruments affichent des données
 réalistes au moment des captures :
 
-  position 42°30'N 003°06'E, SOG 5.0 kn, COG 137°, HDG 132°,
+  position 42°30'N 003°06'E, SOG 5.0 kn, STW 3.0 kn, COG 137°, HDG 132°,
   profondeur 24.6 m, vent vrai 320°/12 kn, vent apparent 315°/14 kn.
 
 Utilisation : python tools/visual_feed.py [port] (défaut NMEA_UDP_PORT ou 10111).
@@ -38,6 +38,8 @@ def build_sentences() -> List[str]:
     gga = sentence("GPGGA,120000.00,4230.0000,N,00306.0000,E,1,08,0.9,0.0,M,0.0,M,,")
     # VTG : COG + SOG
     vtg = sentence("GPVTG,137.0,T,,M,5.0,N,9.26,K,A")
+    # VHW : vitesse sur l'eau (loch), 3.0 kn = 5.56 km/h
+    vhw = sentence("WIVHW,132.0,T,132.0,M,3.0,N,5.56,K")
     # HDT : cap compas
     hdt = sentence("HCHDT,132.0,T")
     # DBT : profondeur en mètres (champ 3, unité M)
@@ -45,7 +47,7 @@ def build_sentences() -> List[str]:
     # MWV vent apparent (relatif au bateau) puis vrai
     mwv_app = sentence("IIMWV,315.0,R,14.0,N,A")
     mwv_true = sentence("IIMWV,320.0,T,12.0,N,A")
-    return [rmc, gga, vtg, hdt, dbt, mwv_app, mwv_true]
+    return [rmc, gga, vtg, vhw, hdt, dbt, mwv_app, mwv_true]
 
 
 def main() -> None:
