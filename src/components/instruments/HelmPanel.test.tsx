@@ -176,20 +176,24 @@ describe('HelmPanel', () => {
     expect(container.querySelectorAll('.helm-readout .wind-true, .helm-readout .wind-apparent').length).toBe(4);
   });
 
-  it('#184 n°21-quater : vitesse CADRAN — jauge legacy STW/SOG + MAX + RESET', () => {
+  it('#217 : vitesse CADRAN — cadran moto, STW absent explicite, MAX + RESET', () => {
     const onReset = vi.fn();
     render(<HelmPanel data={data()} onResetMaxSpeed={onReset} />);
     fireEvent.click(screen.getByTestId('helm-compact-sog'));
     expect(screen.getByTestId('instrument-SOG')).toBeTruthy();
     const gauge = screen.getByTestId('speed-gauge');
     expect(gauge.textContent).toContain('STW');
-    expect(gauge.textContent).toContain('5.0');
+    expect(gauge.textContent).toContain('--');
+    expect(gauge.textContent).toContain('non renseigné');
+    expect(screen.getByTestId('speed-gauge-stw-value').textContent).toBe('--');
+    expect(screen.queryByTestId('speed-gauge-stw-needle')).toBeNull();
+    expect(screen.getByTestId('speed-gauge-sog-value').textContent).toContain('5.0');
+    expect(screen.getByTestId('speed-gauge-sog-needle')).toBeTruthy();
     expect(gauge.textContent).toContain('SOG');
     expect(gauge.textContent).toContain('MAX');
     expect(gauge.textContent).toContain('6.1');
     // bouton RESET actif (onResetMaxSpeed fourni)
-    const reset = screen.getByTitle('Reset session max speed');
-    fireEvent.click(reset);
+    fireEvent.click(screen.getByTestId('speed-gauge-reset'));
     expect(onReset).toHaveBeenCalledTimes(1);
     // la tuile reste, active
     expect(screen.getByTestId('helm-compact-sog').className).toContain('active');
@@ -209,8 +213,21 @@ describe('HelmPanel', () => {
     expect(numeric.textContent).toContain('MAX');
     expect(numeric.textContent).toContain('6.1');
     expect(numeric.textContent).toContain('kn');
-    fireEvent.click(screen.getByTitle('Reset session max speed'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset session max speed' }));
     expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
+  it('#217 : STW disponible affiché en CADRAN puis NUMÉRIQUE', () => {
+    render(
+      <HelmPanel
+        data={data({ speed: { speed: 5, sog: 5, stw: 3.2, maxSpeed: 6.1, averageSpeed: 4.2 } })}
+      />
+    );
+    fireEvent.click(screen.getByTestId('helm-compact-sog'));
+    expect(screen.getByTestId('speed-gauge-stw-value').textContent).toContain('3.2');
+    expect(screen.getByTestId('speed-gauge-stw-needle')).toBeTruthy();
+    clickSegment('NUMÉRIQUE');
+    expect(screen.getByTestId('helm-central-numeric').textContent).toContain('3.2');
   });
 
   it('#184 : HEURE au centre — PAS de switch, lignes cadrées LOCAL + TU', () => {

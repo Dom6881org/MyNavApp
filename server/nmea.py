@@ -68,8 +68,8 @@ def _valid_checksum(sentence: str) -> bool:
     return checksum == expected
 
 
-def _speed(sog: float | None) -> dict[str, float | None]:
-    return {"speed": sog, "sog": sog, "stw": None, "maxSpeed": sog, "averageSpeed": sog}
+def _speed(sog: float | None, stw: float | None = None) -> dict[str, float | None]:
+    return {"speed": sog, "sog": sog, "stw": stw, "maxSpeed": sog, "averageSpeed": sog}
 
 
 def _normalize_degrees(degrees: float) -> float:
@@ -136,6 +136,29 @@ def parse_nmea_sentence(input_sentence: str) -> dict[str, Any] | None:
                 "deviation": 0,
             }
         return update or None
+
+    if kind == "VHW":
+        # Vitesse sur l'eau (loch). Les autres clés de speed restent None
+        # pour que _merge_speed conserve le SOG, le max et la moyenne.
+        if len(fields) <= 5:
+            return None
+        knots = _number(fields[5])
+        if fields[5] and knots is None:
+            return None
+        unit = fields[6] if len(fields) > 6 else ""
+        if knots is not None and unit in ("", "N"):
+            speed_knots = knots
+        elif len(fields) > 7:
+            kmh = _number(fields[7])
+            kmh_unit = fields[8] if len(fields) > 8 else ""
+            if kmh is None or kmh_unit not in ("", "K"):
+                return None
+            speed_knots = kmh / 1.852
+        else:
+            return None
+        if speed_knots is None or speed_knots < 0:
+            return None
+        return {"speed": _speed(None, speed_knots)}
 
     if kind == "HDT":
         heading = _number(fields[1] if len(fields) > 1 else None)
