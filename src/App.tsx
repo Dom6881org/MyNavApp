@@ -2,7 +2,7 @@ import React from 'react';
 import { useAISSettings, useNavigationData, useDashboardLayout, useTrackRecorder, useRoutingInput, useRoutingPolar, useRoutingRoute, useGrib } from './hooks';
 import { InstrumentPanel, MotionPanel, InstrumentModesPanel, RoutingPanel } from './components';
 import BottomInstrumentsPanel from './components/instruments/BottomInstrumentsPanel';
-import OverviewPanel from './components/instruments/OverviewPanel';
+import InstrumentBand from './components/instruments/InstrumentBand';
 import HelmPanel from './components/instruments/HelmPanel';
 import CoastalPanel from './components/instruments/CoastalPanel';
 import { getUiMode } from './utils/instrumentMode';
@@ -228,7 +228,7 @@ const App: React.FC = () => {
                 y deviennent des tuiles cliquables de la colonne droite. */}
             {activeMode !== 'helm' && (
               <div className="overview-strip">
-                <OverviewPanel data={navigationData} />
+                <InstrumentBand data={navigationData} view={activeMode === 'coastal' ? 'coastal' : 'overview'} />
               </div>
             )}
             {/* HELM : panneau seul, plein écran — retour terrain Dom :
