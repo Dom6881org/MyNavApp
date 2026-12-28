@@ -24,9 +24,10 @@ PNG_BODY = dt.PNG_SIGNATURE + b"tile-data"
 
 
 class FakeResponse:
-    def __init__(self, body: bytes = PNG_BODY, status: int = 200):
+    def __init__(self, body: bytes = PNG_BODY, status: int = 200, headers=None):
         self._body = body
         self.status = status
+        self.headers = headers or {}
 
     def read(self) -> bytes:
         return self._body
@@ -227,6 +228,17 @@ class TestDownloadTilesMocked(unittest.TestCase):
             counts = dt.download_tiles(self.tiles, out=self.out, delay=0)
         self.assertEqual(counts["blocked"], 1)
         self.assertEqual(mock.call_count, 1, "arrêt immédiat attendu sur 403")
+        self.assertFalse(os.path.exists(os.path.join(self.out, "osm")))
+
+    def test_x_blocked_png_n_est_pas_sauvegardee(self):
+        # OSM peut renvoyer HTTP 200 + PNG d'erreur + x-blocked.
+        response = FakeResponse(
+            dt.PNG_SIGNATURE + b"error-image", headers={"x-blocked": "policy"}
+        )
+        with patch.object(urllib.request, "urlopen", return_value=response) as mock:
+            counts = dt.download_tiles(self.tiles, out=self.out, delay=0)
+        self.assertEqual(counts["blocked"], 1)
+        self.assertEqual(mock.call_count, 1, "arrêt immédiat attendu sur x-blocked")
         self.assertFalse(os.path.exists(os.path.join(self.out, "osm")))
 
     def test_user_agent_contient_contact(self):

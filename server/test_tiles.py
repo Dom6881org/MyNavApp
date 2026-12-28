@@ -20,10 +20,10 @@ class TileProxyTests(unittest.TestCase):
         self.handler.send_header = Mock()
         self.handler.end_headers = Mock()
 
-    def _provider_response(self, content_type: str, body: bytes):
+    def _provider_response(self, content_type: str, body: bytes, headers=None):
         response = MagicMock()
         response.__enter__.return_value = response
-        response.headers.get.return_value = content_type
+        response.headers = {"Content-Type": content_type, **(headers or {})}
         response.read.return_value = body
         return response
 
@@ -48,6 +48,15 @@ class TileProxyTests(unittest.TestCase):
         with patch("server.app.urlopen", return_value=response):
             with self.assertRaises(ValueError):
                 _fetch_remote_tile("osm", 3, 1, 2)
+
+    def test_fetch_remote_tile_rejects_x_blocked_png(self) -> None:
+        response = self._provider_response(
+            "image/png", PNG, headers={"x-blocked": "policy"}
+        )
+        with patch("server.app.urlopen", return_value=response):
+            with self.assertRaises(ValueError):
+                _fetch_remote_tile("osm", 3, 1, 2)
+        response.read.assert_not_called()
 
     def test_missing_cached_tile_is_proxied_same_origin(self) -> None:
         with tempfile.TemporaryDirectory() as tiles_dir, patch.object(app, "TILES_DIR", tiles_dir):

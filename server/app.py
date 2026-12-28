@@ -508,6 +508,8 @@ def _fetch_remote_tile(layer: str, z: int, x: int, y: int) -> bytes:
 
     request = Request(url, headers={"User-Agent": TILE_USER_AGENT})
     with urlopen(request, timeout=10) as response:
+        if response.headers.get("x-blocked") is not None:
+            raise ValueError("Tile provider returned a blocked response.")
         content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
         if content_type != "image/png":
             raise ValueError("Tile provider returned a non-PNG response.")

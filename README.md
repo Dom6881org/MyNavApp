@@ -86,8 +86,8 @@ python tools/download_tiles.py --zones config/tile_zones.json --once-a-day --ref
 - `--max-minutes 45` stops cleanly when the time budget is spent and resumes on the next run.
 - When offline or the provider is unreachable, the script exits 0 silently — safe to schedule every day.
 - Windows: `schtasks /Create /TN "MyNavApp tiles" /TR "C:\path\to\MyNavApp\tools\update_tiles.bat" /SC DAILY /ST 08:00` (the `.bat` wrapper carries the recommended flags). On Linux/macOS, a daily cron line works the same.
-- The downloader sends an identified User-Agent (with the project contact URL) and paces requests (1 s by default — do **not** lower it), per the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Only genuine PNG responses are cached.
-- If the provider blocks the app (HTTP 403/429), the script **stops immediately** (exit 3, daily marker not set) instead of hammering — wait before running it again, and keep the 1 s delay. Wind forecast (Open-Meteo) and Internet AIS remain online-only features; local VHF AIS, NMEA instruments and the chart keep working offline.
+- The downloader sends an identified User-Agent (with the project contact URL) and paces requests (1 s by default — do **not** lower it), per the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Only genuine, non-blocked PNG responses are cached. OSM policy-error images returned with HTTP 200 and an `x-blocked` header are rejected.
+- If the provider blocks the app (HTTP 403/429 or an `x-blocked` response), the script **stops immediately** (exit 3, daily marker not set) instead of hammering — wait before running it again, and keep the 1 s delay. Wind forecast (Open-Meteo) and Internet AIS remain online-only features; local VHF AIS, NMEA instruments and the chart keep working offline.
 
 
 ### Routing bathymetry (GEBCO)
