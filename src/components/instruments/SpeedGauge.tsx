@@ -99,17 +99,6 @@ const SpeedGauge: React.FC<SpeedGaugeProps> = ({ sog, stw, maxSpeed, onResetMaxS
           </g>
         )}
 
-        {stw !== null && (
-          <line
-            className="speed-moto-needle speed-moto-needle-stw"
-            data-testid="speed-gauge-stw-needle"
-            x1={CENTER_X}
-            y1={CENTER_Y}
-            x2={CENTER_X}
-            y2={CENTER_Y - STW_NEEDLE_LENGTH}
-            transform={`rotate(${needleAngle(stw)} ${CENTER_X} ${CENTER_Y})`}
-          />
-        )}
         {sog !== null && (
           <line
             className="speed-moto-needle speed-moto-needle-sog"
@@ -119,6 +108,17 @@ const SpeedGauge: React.FC<SpeedGaugeProps> = ({ sog, stw, maxSpeed, onResetMaxS
             x2={CENTER_X}
             y2={CENTER_Y - SOG_NEEDLE_LENGTH}
             transform={`rotate(${needleAngle(sog)} ${CENTER_X} ${CENTER_Y})`}
+          />
+        )}
+        {stw !== null && (
+          <line
+            className="speed-moto-needle speed-moto-needle-stw"
+            data-testid="speed-gauge-stw-needle"
+            x1={CENTER_X}
+            y1={CENTER_Y}
+            x2={CENTER_X}
+            y2={CENTER_Y - STW_NEEDLE_LENGTH}
+            transform={`rotate(${needleAngle(stw)} ${CENTER_X} ${CENTER_Y})`}
           />
         )}
         <circle className="speed-moto-hub" cx={CENTER_X} cy={CENTER_Y} r="15" />

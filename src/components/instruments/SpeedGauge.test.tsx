@@ -24,6 +24,17 @@ describe('SpeedGauge #217', () => {
     expect(screen.getByTestId('speed-gauge-max-marker')).toBeTruthy();
   });
 
+  it('STW = SOG : l’aiguille ambre est dessinée au-dessus de la cyan', () => {
+    const { container } = render(<SpeedGauge sog={5} stw={5} maxSpeed={9} />);
+    const sog = screen.getByTestId('speed-gauge-sog-needle');
+    const stw = screen.getByTestId('speed-gauge-stw-needle');
+    expect(sog.getAttribute('transform')).toBe(stw.getAttribute('transform'));
+    const needles = Array.from(container.querySelectorAll('.speed-moto-needle'));
+    expect(needles).toHaveLength(2);
+    expect(needles[0]).toBe(sog);
+    expect(needles[1]).toBe(stw);
+  });
+
   it('STW = 0 et SOG = 0 : valeurs réelles affichées 0.0, aiguilles présentes', () => {
     render(<SpeedGauge sog={0} stw={0} maxSpeed={0} />);
 
