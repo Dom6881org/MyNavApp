@@ -1747,6 +1747,16 @@ button.helm-tile.active:focus-visible {
   fill: #52697c;
 }
 
+.theme-light .wind-dial .wind-dial-true-label,
+.theme-light .wind-dial .wind-dial-true-readout-label,
+.theme-light .wind-dial .wind-dial-mode-label {
+  fill: #52697c;
+}
+
+.theme-light .wind-dial .wind-dial-true-value {
+  fill: #b26a00;
+}
+
 /* #188 v5 : couleurs par bord en theme-light — l'ambre et le bleu
    natives du theme manquent de contraste sur fond clair. */
 .theme-light .wind-true {
@@ -2418,6 +2428,30 @@ button.helm-tile.active:focus-visible {
   fill: #8fa3b0;
   font-size: 8px;
   font-weight: 700;
+}
+
+/* #218 : lecture du vent vrai directement sur la rosace. */
+.wind-dial .wind-dial-true-label {
+  fill: #8fa3b0;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.wind-dial .wind-dial-true-readout {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wind-dial .wind-dial-true-readout-label,
+.wind-dial .wind-dial-mode-label {
+  fill: #8fa3b0;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.wind-dial .wind-dial-true-value {
+  fill: #ffb020;
 }
 
 /* ===== Layout instruments #170 : OVERVIEW en tuiles au-dessus de la carte,

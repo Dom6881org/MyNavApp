@@ -24,7 +24,8 @@ const BottomInstrumentsPanel: React.FC<BottomInstrumentsPanelProps> = ({ data })
   const depthAlarm = data.depth?.alarm ?? false;
   const alarmDepth = data.depth?.alarmDepth ?? null;
   const twd = data.wind?.direction ?? null;
-  const tws = data.wind?.speed ?? null;
+  // #218 : le cadran affiche le TWS du vent vrai, pas le vent du point.
+  const tws = data.trueWind?.speedKnots ?? null;
   const awa = data.apparentWind?.angleDegrees ?? null;
   // #188 v5 : AWS pour les readouts apparents sous le cadran.
   const aws = data.apparentWind?.speedKnots ?? null;
