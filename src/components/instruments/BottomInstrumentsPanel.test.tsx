@@ -56,6 +56,19 @@ describe('BottomInstrumentsPanel (finalisation #166)', () => {
     expect(window.localStorage.getItem('mynav:wind-needle')).toBe('true');
   });
 
+  it('#218 : le cadran utilise trueWind.speedKnots pour TWS', () => {
+    render(
+      <BottomInstrumentsPanel
+        data={data({
+          wind: { direction: 320, speed: 99, gust: 15, source: 'GRIB' },
+          trueWind: { angleDegrees: 60, speedKnots: 7 }
+        })}
+      />
+    );
+    expect(screen.getByTestId('wind-dial-tws').textContent).toBe('7 kt');
+    expect(screen.getByTestId('wind-dial-twa').textContent).toBe('60°');
+  });
+
   it('alarme profondeur : badge ALARM + seuil affiche', () => {
     render(
       <BottomInstrumentsPanel
