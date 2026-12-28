@@ -1,6 +1,6 @@
-# ADR-0005 — Cartes hors ligne vectorielles auto-hébergées
+# ADR-0005 : Cartes hors ligne vectorielles auto-hébergées
 
-- **Statut** : Proposé — 28/12/2026
+- **Statut** : Proposé, 28/12/2026
 - **Décideurs** : Dom, Agent Architecte (#58)
 - **Liens** : issues #207 et #209, PR #208 (draft), docs/archi.md §12
 
@@ -59,9 +59,9 @@ La carte reste un aide à la navigation parmi d'autres, pas une carte marine off
 
 ## Conséquences
 
-- Nouvelle dépendance MapLibre GL JS et éventuellement d'un plugin PMtiles/OPFS.
+- Nouvelle dépendance MapLibre GL JS et éventuellement d'un plugin PMTiles/OPFS.
 - Nouvelle dépendance outillage au binaire pmtiles et gestion de l'espace disque.
-- Migration front significant à valider par spike, notamment la rotation Leaflet et les overlays.
+- Migration front significative à valider par spike, notamment la rotation Leaflet et les overlays.
 - Les styles, glyphs et sprites doivent être locaux ou mis en cache pour que le rendu hors ligne soit complet.
 - Les performances CPU, mémoire et stockage du Raspberry Pi et de la tablette doivent être mesurées.
 
