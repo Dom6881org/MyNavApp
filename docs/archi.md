@@ -308,6 +308,8 @@ Le backend enregistre la navigation consolidée dans `TRACKS_DIR` (défaut `./tr
 
 ## 12. Tuiles
 
+> **Refonte proposée, non implémentée (ADR-0005, issue #209)** : la cible est une carte vectorielle locale en PMTiles, zoom natif 14 puis surzoom, avec bbox dessinée et rafraîchissement explicite. Les paragraphes ci-dessous décrivent encore le dispositif raster actuel sur `main`.
+
 Le backend proxifie les tuiles **OSM** et **OpenSeaMap** (seamarks) avec cache disque dans `TILES_DIR` (défaut `./tiles`), User-Agent dédié, validation PNG et taille ≤ 1 Mo. `tools/download_tiles.py` permet de pré-remplir le cache pour naviguer hors ligne.
 
 **Zones de navigation configurables** (`config/tile_zones.json`) : chaque zone définit un nom, une bbox et des plages de zoom **par couche** (OSM et seamark sont énumérées indépendamment). Le mode `--zones` télécharge l'ensemble des zones ; le mode `--bbox` historique reste disponible. La configuration livrée couvre le Golfe du Lion–Baléares et la Corse (≈ 28 000 tuiles).

@@ -1,0 +1,83 @@
+# ADR-0005 — Cartes hors ligne vectorielles auto-hébergées
+
+- **Statut** : Proposé — 28/12/2026
+- **Décideurs** : Dom, Agent Architecte (#58)
+- **Liens** : issues #207 et #209, PR #208 (draft), docs/archi.md §12
+
+## Contexte
+
+Le dispositif actuel précharge des tuiles raster OSM et OpenSeaMap puis les sert par un proxy Python. La politique des tuiles OSM interdit le préchargement et l'usage hors ligne de tile.openstreetmap.org. Les blocages 403/429, les réponses x-blocked et les arrêts de téléchargement peuvent laisser des trous. Les zooms raster élevés produisent en outre des volumes de plusieurs millions de tuiles sur les zones de navigation.
+
+Dom a arbitré le 28/12 : carte vectorielle auto-hébergée, zoom natif 14 puis surzoom, bbox dessinée dans l'interface et rafraîchissement par un bouton explicite lorsque la connexion est disponible. La cible est le Raspberry Pi pour le backend et le navigateur de la tablette pour le rendu.
+
+## Décision
+
+### 1. Rendu vectoriel local
+
+Le fond de carte hors ligne utilise des tuiles vectorielles PMTiles et MapLibre GL JS. Le navigateur stocke l'archive extraite dans OPFS via un plugin PMTiles, le plugin @makina-corpus/maplibre-offline-pmtiles étant un candidat à valider par un spike.
+
+La migration de Leaflet vers MapLibre est traitée par une issue séparée. Un spike doit valider la préservation des marqueurs, traces, barbes de vent, AIS, routage, attributions, thèmes et rotation avant la migration complète.
+
+### 2. Archives et zooms
+
+- Les archives sont des PMTiles vectoriels avec zoom natif 0 à 14.
+- Au-delà du zoom 14, le renderer surzoome les données ; aucun téléchargement raster z16 à z18 n'est prévu pour une grande bbox.
+- L'extraction d'une archive existante utilise pmtiles extract avec la bbox et --maxzoom=14.
+- L'extraction est exécutée par le backend pour les volumes sous le plafond configurable. Au-delà, l'application refuse ou propose un build externe à Dom.
+- La génération de tuiles OpenMapTiles ou Seamap n'est jamais exécutée sur le Raspberry Pi.
+
+### 3. Source nautique et licences
+
+Open Waters Seamap est la candidate préférée pour regrouper fond, bathymétrie et seamarks. Son adoption est conditionnée à la validation explicite par Dom des licences et attributions : le site indique ODbL tandis que le dépôt indique CC-BY 4.0 pour les tuiles.
+
+Si cette validation échoue, la cible de repli est une base OpenMapTiles ou Protomaps avec une source nautique séparée, elle aussi validée. Aucune ambiguïté de licence n'est masquée dans le code.
+
+### 4. Stockage et cycle de vie
+
+Chaque archive complète est accompagnée d'un manifest : identifiant, bbox, source et date, zoom minimal et maximal, taille, empreinte SHA-256, statut et dates. L'archive est écrite dans un fichier temporaire puis renommée atomiquement. Une archive complète précédente reste active pendant un rafraîchissement ; une extraction partielle n'est jamais servie.
+
+### 5. Rafraîchissement explicite
+
+Le bouton de l'application déclenche un job backend uniquement en ligne. Les endpoints exposent la liste des archives, une estimation avant téléchargement, la création et le suivi d'un job, l'annulation et le téléchargement de l'archive extraite.
+
+La progression est honnête : octets ou tuiles effectivement traités, sans pourcentage inventé. Hors ligne, l'application utilise l'archive existante et ne fait aucune requête au provider. Une interruption ou un échec conserve l'archive active précédente.
+
+### 6. Interface
+
+L'utilisateur dessine une bbox sur la carte, vérifie ses coordonnées et demande une estimation. Le téléchargement ne démarre qu'après confirmation. Le panneau liste les archives, leur date, leur taille et leur statut, avec actions de rafraîchissement et d'annulation.
+
+### 7. Usage nautique
+
+La carte reste un aide à la navigation parmi d'autres, pas une carte marine officielle. L'avertissement « not for navigational use » et les attributions Open Waters, OpenStreetMap et des autres sources sont conservés. Les cartes officielles restent nécessaires pour la navigation.
+
+## Justifications
+
+- Les PMTiles vectoriels évitent le préchargement raster interdit par OSM et limitent le volume aux zooms utiles.
+- Le surzoom après le zoom 14 évite des millions de tuiles tout en conservant un zoom élevé lisible.
+- Le stockage OPFS dans le navigateur et l'archive locale suppriment les requêtes réseau pendant la navigation hors ligne.
+- L'extraction d'une archive existante est différente de la génération de tuiles : elle peut être faite sur le backend avec des garde-fous de volume.
+
+## Conséquences
+
+- Nouvelle dépendance MapLibre GL JS et éventuellement d'un plugin PMtiles/OPFS.
+- Nouvelle dépendance outillage au binaire pmtiles et gestion de l'espace disque.
+- Migration front significant à valider par spike, notamment la rotation Leaflet et les overlays.
+- Les styles, glyphs et sprites doivent être locaux ou mis en cache pour que le rendu hors ligne soit complet.
+- Les performances CPU, mémoire et stockage du Raspberry Pi et de la tablette doivent être mesurées.
+
+## Conditions de validation
+
+- [ ] Licence, attributions et avertissement nautique validés par Dom.
+- [ ] Spike MapLibre + PMTiles + overlays validé.
+- [ ] Estimation de volume et plafond disque validés.
+- [ ] Test hors ligne sans requête externe validé sur la cible.
+- [ ] Mesures de performance sur Raspberry Pi et tablette validées.
+
+## Sources
+
+- [Politique des tuiles OSM](https://operations.osmfoundation.org/policies/tiles/)
+- [Open Waters Seamap, dépôt](https://github.com/openwatersio/seamap)
+- [Open Waters Seamap, licences](https://openwaters.io/charts/seamap/)
+- [CLI PMTiles](https://docs.protomaps.com/pmtiles/cli)
+- [PMTiles pour MapLibre](https://docs.protomaps.com/pmtiles/maplibre)
+- [Plugin MapLibre Offline PMTiles](https://github.com/makinacorpus/maplibre-offline-pmtiles/blob/main/README.md)
