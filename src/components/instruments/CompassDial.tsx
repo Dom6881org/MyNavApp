@@ -173,15 +173,13 @@ const CompassDial: React.FC<CompassDialProps> = ({
         className="compass-boat"
       />
 
-      {/* #182 retour n°20 (Dom, maquette validée AVANT livraison) :
-          DEUX lignes explicites à l'intérieur du cadran —
-          « COG : 137 » (22px) puis « HDG : 132° » (14px ambre),
-          sans toucher les lignes du cadran en bas :
-          bas HDG = CY+62 + ~14 = 196 < rose ring 208 < virole 224 ✓. */}
-      <text x={CX} y={CY + 34} textAnchor="middle" className="compass-cog">
+      {/* #232 (maquette validée par Dom) : COG au-dessus de HDG, bloc
+          recentré sur le milieu de la rosace (CY=120). Le 1/2 cadran
+          garde sa position actuelle, déjà centrée dans sa zone visible. */}
+      <text x={CX} y={CY - 4} textAnchor="middle" className="compass-cog">
         {cog === null ? 'COG : --' : `COG : ${Math.round(normalizeDeg(cog))}`}
       </text>
-      <text x={CX} y={CY + 62} textAnchor="middle" className="compass-hdg">
+      <text x={CX} y={CY + 18} textAnchor="middle" className="compass-hdg">
         {heading === null ? 'HDG : --' : `HDG : ${Math.round(normalizeDeg(heading))}°`}
       </text>
     </svg>
