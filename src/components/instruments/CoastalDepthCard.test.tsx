@@ -63,3 +63,29 @@ describe('CoastalDepthCard — colonne 0 m en bas (#186)', () => {
     expect(screen.queryByTestId('coastal-depth-marker')).toBeNull();
   });
 });
+
+
+describe('CoastalDepthCard — échelle adaptative jusqu’à 1000 m (#229)', () => {
+  it('30 m : comportement ×2 conservé', () => {
+    render(<CoastalDepthCard depth={30} temperature={17} />);
+    expect(screen.getByTestId('coastal-depth-scale-badge').textContent).toBe('échelle ×2');
+    expect(screen.getByTestId('coastal-depth-column').getAttribute('aria-label')).toContain('0 à 30 mètres');
+  });
+
+  it('100 m : palier 0–120 m, graduations tous les 20 m', () => {
+    render(<CoastalDepthCard depth={100} temperature={17} />);
+    expect(screen.getByTestId('coastal-depth-scale-badge').textContent).toBe('échelle 0–120 m');
+    const col = screen.getByTestId('coastal-depth-column');
+    expect(col.getAttribute('aria-label')).toContain('0 à 120 mètres');
+    expect(col.textContent).toContain('120');
+    expect(col.textContent).toContain('100');
+  });
+
+  it('1000 m : palier maximal 0–1000 m', () => {
+    render(<CoastalDepthCard depth={1000} temperature={17} />);
+    expect(screen.getByTestId('coastal-depth-scale-badge').textContent).toBe('échelle 0–1000 m');
+    const col = screen.getByTestId('coastal-depth-column');
+    expect(col.getAttribute('aria-label')).toContain('0 à 1000 mètres');
+    expect(screen.getByTestId('coastal-depth-marker').getAttribute('data-depth')).toBe('1000.0');
+  });
+});
