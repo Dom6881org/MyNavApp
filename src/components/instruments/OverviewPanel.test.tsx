@@ -36,6 +36,9 @@ describe('OverviewPanel / InstrumentBand #220', () => {
     expect(screen.getByTestId('overview-wind').textContent).toContain('TWD 261°');
     expect(screen.getByTestId('overview-depth').textContent).toContain('24.6 m');
     expect(screen.getByTestId('overview-time').textContent).toContain('11:00');
+    // #231 : le label « mode partagé » est retiré, le switch et le repli restent explicites.
+    expect(screen.queryByText(/mode partagé/)).toBeNull();
+    expect(screen.getByTestId('overview-wind-mode-switch')).toBeTruthy();
   });
 
   it('bascule MÉTÉO et APPARENT avec les grandeurs et la source', () => {
