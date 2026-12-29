@@ -68,23 +68,14 @@ describe('CoastalPanel — reset #186 (3 colonnes vent/profondeur/carte)', () =>
     expect(screen.queryByTestId('coastal-wind-needle-switch')).toBeNull();
   });
 
-  it('#188 : switch APPARENT|VRAI dans le header VENT — défaut apparent, persisté', () => {
+  it('#230 : deux flèches simultanées, sans switch APPARENT|VRAI', () => {
     render(<CoastalPanel data={data()} />);
-    const sw = screen.getByTestId('coastal-wind-needle-switch');
-    // #188 v5 (retour n°1) : sous la rosace, PAS dans le header — qui
-    // ne garde que le switch CADRAN|NUMÉRIQUE.
-    expect(sw.closest('.instrument-card-header')).toBeNull();
-    expect(sw.closest('.helm-central-value')).toBeTruthy();
-    expect(screen.getByTestId('coastal-wind-switch').closest('.instrument-card-header')).not.toBeNull();
-    const segments = Array.from(sw.querySelectorAll('button'));
-    // APPARENT actif par défaut — aiguille sur AWA 45 (fixtures)
-    expect(segments.find((b) => b.textContent === 'APPARENT')?.getAttribute('aria-pressed')).toBe('true');
-    expect(document.querySelector('svg.wind-dial')?.getAttribute('aria-label')).toContain('Apparent wind 45');
-    // clic VRAI : aiguille sur TWA 60 + persistance
-    fireEvent.click(segments.find((b) => b.textContent === 'VRAI')!);
-    expect(segments.find((b) => b.textContent === 'VRAI')?.getAttribute('aria-pressed')).toBe('true');
-    expect(document.querySelector('svg.wind-dial')?.getAttribute('aria-label')).toContain('True wind 60');
-    expect(window.localStorage.getItem('mynav:wind-needle')).toBe('true');
+    expect(screen.getByTestId('wind-arrow-true')).toBeTruthy();
+    expect(screen.getByTestId('wind-arrow-apparent')).toBeTruthy();
+    expect(screen.queryByTestId('coastal-wind-needle-switch')).toBeNull();
+    const label = document.querySelector('svg.wind-dial')?.getAttribute('aria-label') ?? '';
+    expect(label).toContain('True wind 60');
+    expect(label).toContain('Apparent wind 45');
   });
 
   it('profondeur 24.6 m : échelle adaptative ×2 (0-30) + marqueur', () => {
