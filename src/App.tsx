@@ -5,6 +5,7 @@ import BottomInstrumentsPanel from './components/instruments/BottomInstrumentsPa
 import InstrumentBand from './components/instruments/InstrumentBand';
 import HelmPanel from './components/instruments/HelmPanel';
 import CoastalPanel from './components/instruments/CoastalPanel';
+import ControlPanel, { MapBaseStyle } from './components/ControlPanel';
 import { getUiMode } from './utils/instrumentMode';
 import type { UiMode } from './utils/instrumentMode';
 import { Position } from './types';
@@ -51,6 +52,24 @@ const App: React.FC = () => {
 
   const aisSettings = useAISSettings(backendStatus.isConnected, aisState);
   const trackRecorder = useTrackRecorder();
+
+  // #228 : fond de carte partagé entre l'onglet CONFIG et la carte.
+  const [mapBaseStyle, setMapBaseStyle] = React.useState<MapBaseStyle>(() => {
+    try {
+      const stored = localStorage.getItem('mapBaseStyle');
+      return stored === 'muted' || stored === 'faded' ? stored : 'standard';
+    } catch {
+      return 'standard';
+    }
+  });
+  const changeMapBaseStyle = (style: MapBaseStyle) => {
+    setMapBaseStyle(style);
+    try {
+      localStorage.setItem('mapBaseStyle', style);
+    } catch {
+      // Storage unavailable: the choice only lasts for this session.
+    }
+  };
 
   // Routage (issue #15) : saisie départ/arrivée, panneau outil de la carte.
   // La polaire du bateau est un paramètre global de l'app (réglages carte).
@@ -178,6 +197,8 @@ const App: React.FC = () => {
       gribApi={grib}
       routingPolar={routingPolar}
       hideRoutingTool={hideRoutingTool}
+      mapBaseStyle={mapBaseStyle}
+      onMapBaseStyleChange={changeMapBaseStyle}
     />
   );
   const profiledMapView = isMapProfilingEnabled()
@@ -226,7 +247,7 @@ const App: React.FC = () => {
                 OVERVIEW (SOG·COG, WIND, DEPTH, TIME, POSITION) en haut des
                 vues. #182 retour n°13 : retirée de HELM — TIME et POSITION
                 y deviennent des tuiles cliquables de la colonne droite. */}
-            {activeMode !== 'helm' && (
+            {activeMode !== 'helm' && activeMode !== 'settings' && (
               <div className="overview-strip">
                 <InstrumentBand data={navigationData} view={activeMode === 'coastal' ? 'coastal' : 'overview'} />
               </div>
@@ -248,6 +269,26 @@ const App: React.FC = () => {
             {activeMode === 'coastal' && (
               <div className="ui-stage-panels ui-stage-coastal">
                 <CoastalPanel data={navigationData} />
+              </div>
+            )}
+            {/* #228 : CONFIG au même niveau que les vues — le panneau de
+                configuration est accessible directement depuis la barre. */}
+            {activeMode === 'settings' && (
+              <div className="ui-stage-panels ui-stage-settings">
+                <ControlPanel
+                  layout={layout}
+                  isGPSEnabled={isGPSEnabled}
+                  gpsStatus={gpsStatus}
+                  hasGPS={hasGPS}
+                  onToggleGPSConnection={toggleGPSConnection}
+                  onThemeChange={setTheme}
+                  onUnitChange={setUnit}
+                  mapBaseStyle={mapBaseStyle}
+                  onMapBaseStyleChange={changeMapBaseStyle}
+                  routingPolars={routingPolar.polars}
+                  routingPolarId={routingPolar.polarId}
+                  onRoutingPolarChange={routingPolar.setPolarId}
+                />
               </div>
             )}
             {/* OVERVIEW / ROUTING : la carte occupe tout l'espace libre

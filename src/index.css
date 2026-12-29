@@ -2576,6 +2576,14 @@ button.helm-tile.active:focus-visible {
   display: none;
 }
 
+/* #228 : onglet CONFIG — le panneau de configuration occupe la scène
+   comme les autres vues, sans bandeau ni carte. */
+.ui-stage-settings .control-panel {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
 /* HELM plein écran (#180, retours terrain Dom) : MOTION et rangée basse
    retirés (doublons WIND/DEPTH) ; le panneau PREND TOUT L'ESPACE
    DISPONIBLE — pas de centrage, pas de max-width, la carte centrale

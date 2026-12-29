@@ -35,6 +35,11 @@ describe('instrumentMode (pur)', () => {
       expect(parseUiMode('', 'prep', null)).toBe('prep');
     });
 
+    it('URL ?ui=settings (#228) : onglet configuration', () => {
+      expect(parseUiMode('?ui=settings', 'overview', null)).toBe('settings');
+      expect(parseUiMode('', 'settings', null)).toBe('settings');
+    });
+
     it('URL ?ui=legacy (finalisation #166) : selection legacy', () => {
       expect(parseUiMode('?ui=legacy', 'coastal', null)).toBe('legacy');
     });

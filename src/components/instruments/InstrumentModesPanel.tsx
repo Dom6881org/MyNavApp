@@ -29,7 +29,8 @@ const MODES: { id: UiMode; label: string }[] = [
   { id: 'helm', label: 'HELM' },
   { id: 'coastal', label: 'COASTAL' },
   { id: 'overview', label: 'OVERVIEW' },
-  { id: 'prep', label: 'ROUTING' }
+  { id: 'prep', label: 'ROUTING' },
+  { id: 'settings', label: 'CONFIG' }
 ];
 
 // `data` reste dans l'interface (l'auto-switch profondeur le réutilisera
