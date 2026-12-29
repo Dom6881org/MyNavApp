@@ -4,7 +4,7 @@ import React from 'react';
  *
  * 0 m est en bas, l'eau remplit la colonne jusqu'au marqueur. Les zones
  * rouge 0–2 m / orange 2–3 m / vert au-dessus et l'échelle adaptative
- * 0–15 m puis 0–30 m sont identiques aux deux vues. */
+ * sont identiques aux deux vues. #229 : l'échelle monte jusqu'à 1000 m. */
 
 /** Seuil d'alerte profondeur (m) — spec reset COASTAL : 2 m. */
 export const DEPTH_ALERT_THRESHOLD = 2;
@@ -12,10 +12,18 @@ export const DEPTH_ALERT_THRESHOLD = 2;
 const CAUTION_DEPTH = 3;
 /** Étendue nominale de l'échelle (m). */
 const BASE_MAX = 15;
-/** Étendue adaptative ×2 (m) — si profondeur > BASE_MAX. */
-const EXTENDED_MAX = 30;
-/** Pas des graduations (m). */
-const TICK_STEP = 5;
+/** Échelles adaptatives et pas de graduations lisibles (#229).
+ * En dessous de 30 m, comportement inchangé (15 puis 30 m) ; au-delà,
+ * l'échelle monte jusqu'à 1000 m avec des graduations adaptées. */
+const DEPTH_SCALES = [
+  { max: 15, tickStep: 5 },
+  { max: 30, tickStep: 5 },
+  { max: 60, tickStep: 10 },
+  { max: 120, tickStep: 20 },
+  { max: 250, tickStep: 50 },
+  { max: 500, tickStep: 100 },
+  { max: 1000, tickStep: 200 }
+] as const;
 
 // Géométrie SVG (viewBox 240×560) : colonne x 30→140, 0 m à y=560.
 const COL_X0 = 30;
@@ -26,13 +34,23 @@ const VB_W = 240;
 
 interface DepthScale {
   scaleMax: number;
+  tickStep: number;
   extended: boolean;
 }
 
-/** Échelle adaptative commune : ×2 dès que la profondeur dépasse 15 m. */
+/** Échelle adaptative commune : 15 m par défaut, 30 m au-delà de 15 m,
+ * puis paliers lisibles jusqu'à 1000 m (#229). */
 function getDepthScale(depth: number | null): DepthScale {
-  const scaleMax = depth !== null && depth > BASE_MAX ? EXTENDED_MAX : BASE_MAX;
-  return { scaleMax, extended: scaleMax === EXTENDED_MAX };
+  if (depth === null) {
+    return { scaleMax: BASE_MAX, tickStep: 5, extended: false };
+  }
+  const scale = DEPTH_SCALES.find((s) => depth <= s.max)
+    ?? DEPTH_SCALES[DEPTH_SCALES.length - 1];
+  return {
+    scaleMax: scale.max,
+    tickStep: scale.tickStep,
+    extended: scale.max > BASE_MAX
+  };
 }
 
 interface DepthScaleBadgeProps {
@@ -45,10 +63,10 @@ export const DepthScaleBadge: React.FC<DepthScaleBadgeProps> = ({
   depth,
   testId = 'coastal-depth-scale-badge'
 }) => {
-  const { extended } = getDepthScale(depth);
+  const { scaleMax, extended } = getDepthScale(depth);
   return extended ? (
     <span className="coastal-depth-scale-badge" data-testid={testId}>
-      échelle ×2
+      {scaleMax === 30 ? 'échelle ×2' : `échelle 0–${scaleMax} m`}
     </span>
   ) : null;
 };
@@ -71,7 +89,7 @@ const DepthInstrument: React.FC<DepthInstrumentProps> = ({
   sensorAlarm = false,
   testIdPrefix = 'coastal-depth'
 }) => {
-  const { scaleMax } = getDepthScale(depth);
+  const { scaleMax, tickStep } = getDepthScale(depth);
   const pxPerM = BASE_Y / scaleMax;
   const yOf = (m: number) => BASE_Y - m * pxPerM;
   // Garde les glyphes des graduations 0 m et max dans le viewBox.
@@ -83,7 +101,7 @@ const DepthInstrument: React.FC<DepthInstrumentProps> = ({
 
   const markerY = depth === null ? null : Math.max(0, Math.min(BASE_Y, yOf(depth)));
   const ticks: number[] = [];
-  for (let m = 0; m <= scaleMax; m += TICK_STEP) ticks.push(m);
+  for (let m = 0; m <= scaleMax; m += tickStep) ticks.push(m);
   const testId = (suffix: string) => `${testIdPrefix}-${suffix}`;
 
   return (
@@ -157,7 +175,7 @@ const DepthInstrument: React.FC<DepthInstrumentProps> = ({
               height={BASE_Y - markerY}
             />
           )}
-          {/* Graduations : 0 m en bas, monte tous les 5 m. */}
+          {/* Graduations : 0 m en bas, pas adapté à l'échelle. */}
           {ticks.map((m) => (
             <g key={m} className="coastal-depth-tick">
               <line x1={COL_X0 - 10} y1={yOf(m)} x2={COL_X0} y2={yOf(m)} />
