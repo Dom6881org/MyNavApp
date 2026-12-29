@@ -56,6 +56,15 @@ describe('CompassDial (COURSE-UP)', () => {
     expect(Number(cog.getAttribute('y'))).toBeLessThan(Number(hdg.getAttribute('y')));
   });
 
+  it('#232 : COG au-dessus de HDG, bloc recentré au centre de la rosace', () => {
+    const { container } = render(<CompassDial cog={137} heading={132} />);
+    const cog = container.querySelector('.compass-cog')!;
+    const hdg = container.querySelector('.compass-hdg')!;
+    expect(Number(cog.getAttribute('y'))).toBe(116);
+    expect(Number(hdg.getAttribute('y'))).toBe(138);
+    expect(Number(cog.getAttribute('y'))).toBeLessThan(Number(hdg.getAttribute('y')));
+  });
+
   it('COG null : rose non tournee et double tiret', () => {
     const { container } = render(<CompassDial cog={null} />);
     expect(
