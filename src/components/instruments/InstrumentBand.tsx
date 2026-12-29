@@ -1,24 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import type { NavigationData } from '../../types';
 import { formatCoordinate } from '../../utils/formatCoordinate';
+import { useWindStrip } from '../../hooks/useWindStrip';
+import { WIND_STRIP_MODE_LABELS, WIND_STRIP_MODES } from '../../utils/windStrip';
 import {
-  WIND_STRIP_MODE_EVENT,
-  WIND_STRIP_MODE_KEY,
-  WIND_STRIP_MODE_LABELS,
-  WIND_STRIP_MODES,
-  getWindStripReading,
-  hasApparentWind,
-  hasMeteoWind,
-  hasRealWind,
-  parseWindStripMode,
-  publishWindStripMode,
-  readWindStripMode,
-  type WindStripMode
-} from '../../utils/windStrip';
+  FLOATING_INSTRUMENT_LABELS,
+  FLOATING_INSTRUMENT_TYPES,
+  parseFloatingInstrumentType,
+  type FloatingInstrumentType
+} from '../../utils/floatingInstrument';
 
 interface InstrumentBandProps {
   data: NavigationData;
   view?: 'coastal' | 'overview';
+  floatingInstrument?: FloatingInstrumentType | null;
+  onFloatingInstrumentChange?: (type: FloatingInstrumentType | null) => void;
 }
 
 /** Bandeau d'instruments partagé par COASTAL et OVERVIEW (#220).
@@ -27,80 +23,13 @@ interface InstrumentBandProps {
  * est le choix par défaut ; si ses données disparaissent, MÉTÉO est utilisé
  * avec un avertissement visible. Un choix RÉEL explicite sans donnée reste
  * en indisponibilité, sans repli silencieux. */
-const InstrumentBand: React.FC<InstrumentBandProps> = ({ data, view = 'overview' }) => {
-  const [mode, setMode] = useState<WindStripMode>(() => readWindStripMode() ?? 'real');
-  const [fallback, setFallback] = useState(false);
-  const modeRef = useRef(mode);
-  const fallbackRef = useRef(fallback);
-  modeRef.current = mode;
-  fallbackRef.current = fallback;
-
-  const realAvailable = hasRealWind(data);
-  const meteoAvailable = hasMeteoWind(data);
-  const apparentAvailable = hasApparentWind(data);
-  const availabilityKey = `${realAvailable ? '1' : '0'}${meteoAvailable ? '1' : '0'}${apparentAvailable ? '1' : '0'}`;
-  const previousAvailabilityKey = useRef<string | null>(null);
-
-  // Ne réagir qu'aux changements de disponibilités, pas au clic sur un mode :
-  // un RÉEL explicitement choisi sans donnée doit afficher son indisponibilité.
-  useEffect(() => {
-    const previousKey = previousAvailabilityKey.current;
-    previousAvailabilityKey.current = availabilityKey;
-    if (previousKey === availabilityKey) return;
-
-    const currentMode = modeRef.current;
-    const currentFallback = fallbackRef.current;
-    if (currentMode === 'real' && !realAvailable && meteoAvailable) {
-      setMode('meteo');
-      setFallback(true);
-      return;
-    }
-    if (currentFallback && realAvailable) {
-      setMode('real');
-      setFallback(false);
-      return;
-    }
-    const currentAvailable = currentMode === 'real'
-      ? realAvailable
-      : currentMode === 'meteo'
-        ? meteoAvailable
-        : apparentAvailable;
-    if (!currentAvailable) setFallback(false);
-  }, [availabilityKey, realAvailable, meteoAvailable, apparentAvailable]);
-
-  useEffect(() => {
-    const onModeChange = (event: Event) => {
-      const detail = (event as CustomEvent<unknown>).detail;
-      const next = typeof detail === 'string' ? parseWindStripMode(detail) : null;
-      if (next) {
-        setMode(next);
-        setFallback(false);
-      }
-    };
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== WIND_STRIP_MODE_KEY) return;
-      const next = parseWindStripMode(event.newValue);
-      if (next) {
-        setMode(next);
-        setFallback(false);
-      }
-    };
-    window.addEventListener(WIND_STRIP_MODE_EVENT, onModeChange);
-    window.addEventListener('storage', onStorage);
-    return () => {
-      window.removeEventListener(WIND_STRIP_MODE_EVENT, onModeChange);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, []);
-
-  const changeMode = (next: WindStripMode) => {
-    setMode(next);
-    setFallback(false);
-    publishWindStripMode(next);
-  };
-
-  const showFallback = fallback && mode === 'meteo' && !realAvailable;
-  const reading = getWindStripReading(data, mode, showFallback);
+const InstrumentBand: React.FC<InstrumentBandProps> = ({
+  data,
+  view = 'overview',
+  floatingInstrument = null,
+  onFloatingInstrumentChange
+}) => {
+  const { mode, showFallback, reading, changeMode } = useWindStrip(data);
   const viewLabel = view === 'coastal' ? 'COASTAL' : 'OVERVIEW';
   const position = data.position;
   const sog = data.speed?.sog ?? null;
@@ -112,6 +41,22 @@ const InstrumentBand: React.FC<InstrumentBandProps> = ({ data, view = 'overview'
     <section className="instrument-band" data-testid={`${view}-band`} aria-label={`${viewLabel} · bandeau`}>
       <div className="instrument-band-header">
         <strong>{viewLabel} · BANDEAU</strong>
+        {view === 'overview' && onFloatingInstrumentChange && (
+          <label className="instrument-band-floating-select">
+            <span>FLOTTANT</span>
+            <select
+              aria-label="Instrument flottant du bandeau"
+              data-testid={`${view}-floating-select`}
+              value={floatingInstrument ?? ''}
+              onChange={event => onFloatingInstrumentChange(parseFloatingInstrumentType(event.target.value))}
+            >
+              <option value="">Aucun</option>
+              {FLOATING_INSTRUMENT_TYPES.map(type => (
+                <option key={type} value={type}>{FLOATING_INSTRUMENT_LABELS[type]}</option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       <div className="overview-panel instrument-band-grid" role="group" aria-label={viewLabel}>
         <div className="overview-tile" data-testid={`${view}-course`}>

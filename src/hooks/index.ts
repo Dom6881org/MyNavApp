@@ -11,3 +11,4 @@ export * from './useRoutingRoute';
 export * from './useGrib';
 export * from './useMotionSensors';
 export * from './useAnchor';
+export * from './useWindStrip';
