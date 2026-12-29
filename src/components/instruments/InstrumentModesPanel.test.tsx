@@ -46,6 +46,13 @@ describe('InstrumentModesPanel', () => {
     expect(window.localStorage.getItem('mynav:ui-mode')).toBe('prep');
   });
 
+  it('#228 : onglet CONFIG au même niveau que les vues', () => {
+    render(<InstrumentModesPanel data={data} initialMode="helm" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'CONFIG' }));
+    expect(screen.getByRole('tab', { name: 'CONFIG' }).getAttribute('aria-selected')).toBe('true');
+    expect(window.localStorage.getItem('mynav:ui-mode')).toBe('settings');
+  });
+
   it('AUTO retire de la barre de modes (retour terrain Dom #180) : aucun bouton ni avis auto', () => {
     window.localStorage.clear();
     const alarmData: NavigationData = {

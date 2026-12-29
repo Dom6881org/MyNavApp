@@ -63,6 +63,9 @@ interface MapViewSimpleProps {
   /** #172 : masque l'outil routing de la carte (bouton + panneau) quand
    *  tout le routing vit dans le cartouche (vues OVERVIEW/ROUTING). */
   hideRoutingTool?: boolean;
+  /** #228 : fond de carte piloté depuis l'onglet CONFIG (App). */
+  mapBaseStyle?: MapBaseStyle;
+  onMapBaseStyleChange?: (style: MapBaseStyle) => void;
 }
 
 type TrackRecorderControls = {
@@ -105,6 +108,8 @@ type GPSStatus = {
 const MapViewSimple: React.FC<MapViewSimpleProps> = ({
   data,
   hideRoutingTool = false,
+  mapBaseStyle: controlledMapBaseStyle,
+  onMapBaseStyleChange,
   onWindGridRequest,
   onRoutingMapPick,
   routingPickTarget = null,
@@ -156,7 +161,7 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
     const timerId = window.setInterval(() => setRecordingNow(Date.now()), 1000);
     return () => window.clearInterval(timerId);
   }, [isTrackRecording]);
-  const [mapBaseStyle, setMapBaseStyle] = useState<MapBaseStyle>(() => {
+  const [internalMapBaseStyle, setInternalMapBaseStyle] = useState<MapBaseStyle>(() => {
     try {
       const stored = localStorage.getItem('mapBaseStyle');
       return stored === 'muted' || stored === 'faded' ? stored : 'standard';
@@ -164,14 +169,18 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
       return 'standard';
     }
   });
-  const changeMapBaseStyle = (style: MapBaseStyle) => {
-    setMapBaseStyle(style);
+  const changeInternalMapBaseStyle = (style: MapBaseStyle) => {
+    setInternalMapBaseStyle(style);
     try {
       localStorage.setItem('mapBaseStyle', style);
     } catch {
       // Storage unavailable: the choice only lasts for this session.
     }
   };
+  // #228 : si App pilote le fond (onglet CONFIG), on utilise ses props ;
+  // sinon repli sur l'état interne historique.
+  const mapBaseStyle = controlledMapBaseStyle ?? internalMapBaseStyle;
+  const changeMapBaseStyle = onMapBaseStyleChange ?? changeInternalMapBaseStyle;
   const canOpenSettings = Boolean(
     layout && gpsStatus && onThemeChange && onUnitChange && onToggleGPSConnection
   );

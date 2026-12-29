@@ -1,7 +1,7 @@
 /** Modes d'affichage des instruments (refonte instruments, Phase 2 — #160,
  * Phase 3 — #162, finalisation #166).
  *
- * Quatre panneaux : HELM (#159), COASTAL, OVERVIEW, PREP ROUTING (#162).
+ * Cinq panneaux : HELM (#159), COASTAL, OVERVIEW, PREP ROUTING (#162), CONFIG (#228).
  * Depuis la finalisation (#166), les nouveaux rendus sont le DÉFAUT :
  * sans choix connu, l'app ouvre sur HELM. La vue historique reste
  * accessible en échappatoire via `?ui=legacy`. Rétro-compatibilité
@@ -10,7 +10,7 @@
 
 import type { InstrumentMode } from './instrumentPrimitives';
 
-export type UiMode = 'helm' | 'coastal' | 'overview' | 'prep';
+export type UiMode = 'helm' | 'coastal' | 'overview' | 'prep' | 'settings';
 
 /** Sélection lue : un mode, ou 'legacy' pour la vue historique. */
 export type UiModeSelection = UiMode | 'legacy';
@@ -19,7 +19,7 @@ const UI_MODE_KEY = 'mynav:ui-mode';
 const HELM_KEY = 'mynav:helm'; // rétro-compat Phase 1
 const INSTRUMENT_MODE_PREFIX = 'mynav:instrument-mode:';
 
-const UI_MODES: UiMode[] = ['helm', 'coastal', 'overview', 'prep'];
+const UI_MODES: UiMode[] = ['helm', 'coastal', 'overview', 'prep', 'settings'];
 
 /** Pur : décide du mode actif. Ordre : URL ?ui= (modes + legacy) >
  * mynav:ui-mode > ?helm=1 > mynav:helm (Phase 1) > null (aucune sélection
@@ -29,7 +29,7 @@ export function parseUiMode(
   uiStorage: string | null,
   helmStorage: string | null
 ): UiModeSelection | null {
-  const urlUi = /[?&]ui=(helm|coastal|overview|prep|legacy)/.exec(search);
+  const urlUi = /[?&]ui=(helm|coastal|overview|prep|settings|legacy)/.exec(search);
   if (urlUi) return urlUi[1] as UiModeSelection;
   if (uiStorage !== null && UI_MODES.includes(uiStorage as UiMode)) {
     return uiStorage as UiMode;
