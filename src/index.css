@@ -2411,6 +2411,59 @@ button.helm-tile.active:focus-visible {
   stroke: none;
 }
 
+/* #230 : deux flèches simultanées — réel ambre, apparent bleu. */
+.wind-needle-true {
+  stroke: #ffb020;
+  stroke-width: 3;
+}
+
+.wind-needle-true polygon {
+  fill: #ffb020;
+  stroke: none;
+}
+
+.wind-needle-apparent {
+  stroke: #36c7d0;
+  stroke-width: 3;
+}
+
+.wind-needle-apparent polygon {
+  fill: #36c7d0;
+  stroke: none;
+}
+
+.wind-dial .wind-dial-legend-true {
+  fill: #ffb020;
+}
+
+.wind-dial .wind-dial-legend-apparent {
+  fill: #36c7d0;
+}
+
+.theme-light .wind-needle-true {
+  stroke: #b26a00;
+}
+
+.theme-light .wind-needle-true polygon {
+  fill: #b26a00;
+}
+
+.theme-light .wind-needle-apparent {
+  stroke: #2f6fd8;
+}
+
+.theme-light .wind-needle-apparent polygon {
+  fill: #2f6fd8;
+}
+
+.theme-light .wind-dial .wind-dial-legend-true {
+  fill: #b26a00;
+}
+
+.theme-light .wind-dial .wind-dial-legend-apparent {
+  fill: #2f6fd8;
+}
+
 .wind-dial-box {
   fill: #080c12;
   stroke: #263444;

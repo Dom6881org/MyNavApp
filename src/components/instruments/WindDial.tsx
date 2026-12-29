@@ -1,18 +1,12 @@
 import React from 'react';
 import { formatRelativeAngle, normalizeDeg, normalizeRelativeDeg, polarToXY } from '../../utils/instrumentPrimitives';
-import type { WindNeedleMode } from '../../utils/instrumentMode';
 
 /** Cadran de vent RELATIF AU BATEAU, façon Raymarine (#188).
  *
- * Rose proue-en-haut, wedges rouge bâbord / vert tribord et aiguille
- * exprimée par rapport à la proue. Le mode APPARENT (AWA) ou VRAI (TWA)
- * est partagé via mynav:wind-needle.
- *
- * #218 : TWS et TWA du vent vrai sont affichés directement sur le cadran,
- * quels que soient le mode de l'aiguille et la direction absolue TWD.
- * TWD n'est plus dessiné sur la rosace pour éviter toute confusion avec
- * le TWA relatif. Si la source de l'aiguille manque, elle est masquée et
- * l'indisponibilité est explicitée au lieu d'un repli silencieux.
+ * Rose proue-en-haut, wedges rouge bâbord / vert tribord.
+ * #230 : les DEUX flèches sont visibles simultanément, sans switch —
+ * vent RÉEL en ambre (TWA), vent APPARENT en bleu (AWA).
+ * TWS et TWA du vent vrai restent affichés directement sur le cadran (#218).
  *
  * Classes PROPRES (.wind-*) — leçon collision CSS #180. */
 
@@ -22,40 +16,30 @@ interface WindDialProps {
   twdDeg: number | null;
   /** Force du vent vrai (nœuds). */
   twsKts: number | null;
-  /** Angle du vent APPARENT par rapport à la proue (signé -180..180
-   * ou normalisé 0..360 ; négatif ou >180 = bâbord). */
+  /** Angle du vent APPARENT par rapport à la proue. */
   awaDeg?: number | null;
-  /** Angle du vent VRAI par rapport à la proue (signé -180..180
-   * ou normalisé 0..360 ; affiché en angle relatif absolu). */
+  /** Angle du vent VRAI par rapport à la proue. */
   twaDeg?: number | null;
-  /** Aiguille sur l'apparent (défaut) ou le vrai — mode partagé/persisté. */
-  mode?: WindNeedleMode;
   size?: number;
-  /** #180 retour n°9 : le cadran occupe tout l'espace disponible de son
-   * conteneur (width/height 100%) au lieu d'une taille fixe. */
+  /** #180 retour n°9 : le cadran occupe tout l'espace disponible. */
   fill?: boolean;
 }
 
 const R = 88;
 const CX = 100;
 const CY = 100;
-/** Bande des secteurs rouge/vert : rayon interne/externe (près de la
- * jante) — maquette v4 validée par Dom. */
 const WEDGE_IN = 66;
 const WEDGE_OUT = 84;
-/** Secteurs 0-50° de chaque bord de la proue (retour Dom : étendue). */
 const WEDGE_HALF = 50;
 
-/** Secteur annulaire rempli (wedge) — helper local non exporté (règle
- * react-refresh : un fichier composant n'exporte que des composants). */
 function wedgePath(angleStart: number, angleEnd: number): string {
   const p1 = polarToXY(CX, CY, WEDGE_OUT, angleStart);
   const p2 = polarToXY(CX, CY, WEDGE_OUT, angleEnd);
   const p3 = polarToXY(CX, CY, WEDGE_IN, angleEnd);
   const p4 = polarToXY(CX, CY, WEDGE_IN, angleStart);
   return (
-    `M ${p1.x} ${p1.y} A ${WEDGE_OUT} ${WEDGE_OUT} 0 0 1 ${p2.x} ${p2.y} ` +
-    `L ${p3.x} ${p3.y} A ${WEDGE_IN} ${WEDGE_IN} 0 0 0 ${p4.x} ${p4.y} Z`
+    'M ' + p1.x + ' ' + p1.y + ' A ' + WEDGE_OUT + ' ' + WEDGE_OUT + ' 0 0 1 ' + p2.x + ' ' + p2.y + ' ' +
+    'L ' + p3.x + ' ' + p3.y + ' A ' + WEDGE_IN + ' ' + WEDGE_IN + ' 0 0 0 ' + p4.x + ' ' + p4.y + ' Z'
   );
 }
 
@@ -63,23 +47,19 @@ const WindDial: React.FC<WindDialProps> = ({
   twsKts,
   awaDeg = null,
   twaDeg = null,
-  mode = 'apparent',
   size = 170,
   fill = false
 }) => {
   const awa = awaDeg ?? null;
   const twa = twaDeg ?? null;
 
-  // Aiguille : uniquement la source demandée. Pas de repli silencieux
-  // vers l'autre bord de vent : l'indisponibilité est explicitée (#218).
-  const needleRaw = mode === 'apparent' ? awa : twa;
-  const fromApparent = mode === 'apparent';
-  const needle = needleRaw === null ? null : normalizeDeg(needleRaw);
-  const needleRelative = needleRaw === null ? null : normalizeRelativeDeg(needleRaw);
+  // #230 : deux angles indépendants, aucune bascule.
+  const trueNeedle = twa === null ? null : normalizeDeg(twa);
+  const apparentNeedle = awa === null ? null : normalizeDeg(awa);
+  const trueRelative = twa === null ? null : normalizeRelativeDeg(twa);
+  const apparentRelative = awa === null ? null : normalizeRelativeDeg(awa);
   const twaDisplay = formatRelativeAngle(twa);
 
-  // Rose relative : graduations tous les 30° de 60° à la poupe, chaque
-  // bord (le secteur 0-50° est marqué par les wedges) ; 90/180 majeurs.
   const ticks: { angle: number; major: boolean }[] = [];
   for (let a = 60; a <= 180; a += 30) {
     const angles = a === 180 ? [180] : [a, 360 - a];
@@ -88,34 +68,40 @@ const WindDial: React.FC<WindDialProps> = ({
     }
   }
 
-  // Aiguille fine façon Raymarine (#180 retour n°7) : tête étroite à la
-  // pointe, tige courte qui s'arrête au bord du bateau.
-  const tip = needle === null ? null : polarToXY(CX, CY, R - 14, needle);
-  const headBaseA = needle === null ? null : polarToXY(CX, CY, R - 30, needle + 4);
-  const headBaseB = needle === null ? null : polarToXY(CX, CY, R - 30, needle - 4);
-  const shaftStart = needle === null ? null : polarToXY(CX, CY, 34, needle);
-  const shaftEnd = needle === null ? null : polarToXY(CX, CY, R - 28, needle);
+  const arrowPoints = (angle: number | null) => {
+    if (angle === null) return null;
+    return {
+      tip: polarToXY(CX, CY, R - 14, angle),
+      headBaseA: polarToXY(CX, CY, R - 30, angle + 4),
+      headBaseB: polarToXY(CX, CY, R - 30, angle - 4),
+      shaftStart: polarToXY(CX, CY, 34, angle),
+      shaftEnd: polarToXY(CX, CY, R - 28, angle)
+    };
+  };
+  const trueArrow = arrowPoints(trueNeedle);
+  const apparentArrow = arrowPoints(apparentNeedle);
 
   const noWindData = twsKts === null && twa === null && awa === null;
-  const unavailableLabel = noWindData
-    ? 'no wind data'
-    : needle === null
-      ? mode === 'apparent'
-        ? 'apparent wind unavailable'
-        : 'true wind unavailable'
-      : 'true wind data incomplete';
+  const unavailable: string[] = [];
+  if (twa === null) unavailable.push('true wind unavailable');
+  if (awa === null) unavailable.push('apparent wind unavailable');
+  if (twsKts === null && twa !== null) unavailable.push('true wind data incomplete');
+  const unavailableLabel = noWindData ? 'no wind data' : unavailable.join(' · ');
+
+  const ariaParts: string[] = [];
+  if (trueRelative !== null) {
+    ariaParts.push('True wind ' + Math.round(trueRelative) + ' degrees relative to the bow');
+  }
+  if (apparentRelative !== null) {
+    ariaParts.push('Apparent wind ' + Math.round(apparentRelative) + ' degrees relative to the bow');
+  }
+  if (ariaParts.length === 0) {
+    ariaParts.push(noWindData ? 'no wind data' : 'wind angle unavailable');
+  }
   const ariaLabel =
-    needleRelative === null
-      ? noWindData
-        ? 'Wind dial, no wind data'
-        : 'Wind dial, ' + (mode === 'apparent' ? 'apparent' : 'true') + ' wind angle unavailable'
-      : (fromApparent ? 'Apparent' : 'True') +
-        ' wind ' +
-        Math.round(needleRelative) +
-        ' degrees relative to the bow, TWS ' +
-        (twsKts === null ? 'unavailable' : twsKts.toFixed(0) + ' knots') +
-        ', TWA ' +
-        (twa === null ? 'unavailable' : Math.round(Math.abs(normalizeRelativeDeg(twa))) + ' degrees relative to the bow');
+    'Wind dial, ' + ariaParts.join(', ') +
+    ', TWS ' + (twsKts === null ? 'unavailable' : twsKts.toFixed(0) + ' knots') +
+    ', TWA ' + (twa === null ? 'unavailable' : Math.round(Math.abs(normalizeRelativeDeg(twa))) + ' degrees relative to the bow');
 
   return (
     <svg
@@ -126,10 +112,8 @@ const WindDial: React.FC<WindDialProps> = ({
       role="img"
       aria-label={ariaLabel}
     >
-      {/* Virole pleine : fond marin, contour — comme le compas HELM */}
       <circle cx={CX} cy={CY} r={R} className="wind-dial-virole" />
 
-      {/* Wedges 0-50° : rouge bâbord / vert tribord (maquette v4) */}
       <path d={wedgePath(-WEDGE_HALF, 0)} className="wind-wedge-port" data-testid="wind-wedge-port" />
       <path d={wedgePath(0, WEDGE_HALF)} className="wind-wedge-starboard" data-testid="wind-wedge-starboard" />
 
@@ -148,7 +132,6 @@ const WindDial: React.FC<WindDialProps> = ({
         );
       })}
 
-      {/* Chiffres relatifs façon Raymarine : 30/60/90/120 chaque bord */}
       {([30, 60, 90, 120] as const).flatMap((a) =>
         ([a, 360 - a] as const).map((angle) => {
           const p = polarToXY(CX, CY, R - 26, angle);
@@ -165,7 +148,6 @@ const WindDial: React.FC<WindDialProps> = ({
           );
         })
       )}
-      {/* 180 à la poupe */}
       <text
         x={polarToXY(CX, CY, R - 26, 180).x}
         y={polarToXY(CX, CY, R - 26, 180).y + 4}
@@ -175,30 +157,40 @@ const WindDial: React.FC<WindDialProps> = ({
         180
       </text>
 
-      {/* Aiguille : angle du vent par rapport à la proue */}
-      {needle !== null &&
-        tip !== null &&
-        headBaseA !== null &&
-        headBaseB !== null &&
-        shaftStart !== null &&
-        shaftEnd !== null && (
-          <g className="wind-needle" data-testid="wind-arrow">
-            <line x1={shaftStart.x} y1={shaftStart.y} x2={shaftEnd.x} y2={shaftEnd.y} />
-            <polygon
-              points={`${tip.x},${tip.y} ${headBaseA.x},${headBaseA.y} ${headBaseB.x},${headBaseB.y}`}
-            />
-          </g>
-        )}
+      {/* #230 : flèche APPARENT en bleu */}
+      {apparentArrow && (
+        <g className="wind-needle-apparent" data-testid="wind-arrow-apparent">
+          <line
+            x1={apparentArrow.shaftStart.x}
+            y1={apparentArrow.shaftStart.y}
+            x2={apparentArrow.shaftEnd.x}
+            y2={apparentArrow.shaftEnd.y}
+          />
+          <polygon
+            points={apparentArrow.tip.x + ',' + apparentArrow.tip.y + ' ' + apparentArrow.headBaseA.x + ',' + apparentArrow.headBaseA.y + ' ' + apparentArrow.headBaseB.x + ',' + apparentArrow.headBaseB.y}
+          />
+        </g>
+      )}
+      {/* #230 : flèche RÉEL en ambre */}
+      {trueArrow && (
+        <g className="wind-needle-true" data-testid="wind-arrow-true">
+          <line
+            x1={trueArrow.shaftStart.x}
+            y1={trueArrow.shaftStart.y}
+            x2={trueArrow.shaftEnd.x}
+            y2={trueArrow.shaftEnd.y}
+          />
+          <polygon
+            points={trueArrow.tip.x + ',' + trueArrow.tip.y + ' ' + trueArrow.headBaseA.x + ',' + trueArrow.headBaseA.y + ' ' + trueArrow.headBaseB.x + ',' + trueArrow.headBaseB.y}
+          />
+        </g>
+      )}
 
-      {/* Silhouette du bateau, proue vers le haut — la rose EST le bateau */}
       <polygon
-        points={`${CX},${CY - 30} ${CX - 9},${CY + 20} ${CX},${CY + 12} ${CX + 9},${CY + 20}`}
+        points={CX + ',' + (CY - 30) + ' ' + (CX - 9) + ',' + (CY + 20) + ' ' + CX + ',' + (CY + 12) + ' ' + (CX + 9) + ',' + (CY + 20)}
         className="wind-boat"
       />
 
-      {/* #218 : TWS et TWA du vent vrai directement sur le cadran.
-          TWD reste dans l'API pour compatibilité mais n'est plus affiché
-          sur la rosace, pour ne pas le confondre avec le TWA relatif. */}
       <text x={CX} y={CY - 69} textAnchor="middle" className="wind-dial-true-label">
         VENT VRAI
       </text>
@@ -214,12 +206,14 @@ const WindDial: React.FC<WindDialProps> = ({
           {twaDisplay}
         </tspan>
       </text>
+      {/* #230 : légende des deux flèches, couleurs cohérentes avec les readouts. */}
       <text x={CX} y={CY + 45} textAnchor="middle" className="wind-dial-mode-label">
-        {mode === 'true' ? 'AIGUILLE · VRAI (TWA)' : 'AIGUILLE · APPARENT (AWA)'}
+        <tspan className="wind-dial-legend-true">VRAI (ambre)</tspan>
+        <tspan> · </tspan>
+        <tspan className="wind-dial-legend-apparent">APPARENT (bleu)</tspan>
       </text>
 
-      {/* #218 : une indisponibilité explicite, jamais de valeur incohérente. */}
-      {(needle === null || twsKts === null || twa === null) && (
+      {unavailableLabel && (
         <text
           x={CX}
           y={CY + 76}

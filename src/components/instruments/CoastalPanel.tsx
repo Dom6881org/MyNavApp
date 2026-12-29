@@ -3,13 +3,7 @@ import type { NavigationData } from '../../types';
 import { formatRelativeAngle } from '../../utils/instrumentPrimitives';
 import InstrumentCard from './InstrumentCard';
 import WindDial from './WindDial';
-import WindNeedleSwitch from './WindNeedleSwitch';
 import WindNumericGrid from './WindNumericGrid';
-import {
-  readWindNeedleMode,
-  writeWindNeedleMode,
-  type WindNeedleMode
-} from '../../utils/instrumentMode';
 import CoastalDepthCard from './CoastalDepthCard';
 import CoastalMap from './CoastalMap';
 import { useAnchor } from '../../hooks/useAnchor';
@@ -39,9 +33,6 @@ interface CoastalPanelProps {
 
 const CoastalPanel: React.FC<CoastalPanelProps> = ({ data }) => {
   const [windMode, setWindMode] = useState<WindDisplay>('dial');
-  // #188 : bord de l'aiguille (apparent par défaut) — même mode
-  // partagé que HELM et la rangée basse (mynav:wind-needle).
-  const [needleMode, setNeedleMode] = useState<WindNeedleMode>(readWindNeedleMode);
   const { anchor, saveAnchor, clearAnchor } = useAnchor();
 
   // Sources du vent identiques à HELM (#176) : vent du point pour TWD,
@@ -134,19 +125,9 @@ const CoastalPanel: React.FC<CoastalPanelProps> = ({ data }) => {
                   twsKts={tws}
                   awaDeg={awa}
                   twaDeg={twa}
-                  mode={needleMode}
                   fill
                 />
               </div>
-              {/* #188 v5 (retour n°1) : switch SOUS la rosace, centré. */}
-              <WindNeedleSwitch
-                mode={needleMode}
-                onChange={(m) => {
-                  setNeedleMode(m);
-                  writeWindNeedleMode(m);
-                }}
-                testId="coastal-wind-needle-switch"
-              />
               {windReadouts()}
             </div>
           )}
