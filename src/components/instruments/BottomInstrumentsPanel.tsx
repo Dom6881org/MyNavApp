@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { NavigationData } from '../../types';
 import { formatRelativeAngle } from '../../utils/instrumentPrimitives';
 import InstrumentCard from './InstrumentCard';
