@@ -1747,9 +1747,7 @@ button.helm-tile.active:focus-visible {
   fill: #52697c;
 }
 
-.theme-light .wind-dial .wind-dial-true-label,
-.theme-light .wind-dial .wind-dial-true-readout-label,
-.theme-light .wind-dial .wind-dial-mode-label {
+.theme-light .wind-dial .wind-dial-true-readout-label {
   fill: #52697c;
 }
 
@@ -2432,14 +2430,6 @@ button.helm-tile.active:focus-visible {
   stroke: none;
 }
 
-.wind-dial .wind-dial-legend-true {
-  fill: #ffb020;
-}
-
-.wind-dial .wind-dial-legend-apparent {
-  fill: #36c7d0;
-}
-
 .theme-light .wind-needle-true {
   stroke: #b26a00;
 }
@@ -2453,14 +2443,6 @@ button.helm-tile.active:focus-visible {
 }
 
 .theme-light .wind-needle-apparent polygon {
-  fill: #2f6fd8;
-}
-
-.theme-light .wind-dial .wind-dial-legend-true {
-  fill: #b26a00;
-}
-
-.theme-light .wind-dial .wind-dial-legend-apparent {
   fill: #2f6fd8;
 }
 
@@ -2484,20 +2466,13 @@ button.helm-tile.active:focus-visible {
 }
 
 /* #218 : lecture du vent vrai directement sur la rosace. */
-.wind-dial .wind-dial-true-label {
-  fill: #8fa3b0;
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 1px;
-}
 
 .wind-dial .wind-dial-true-readout {
   font-size: 12px;
   font-weight: 700;
 }
 
-.wind-dial .wind-dial-true-readout-label,
-.wind-dial .wind-dial-mode-label {
+.wind-dial .wind-dial-true-readout-label {
   fill: #8fa3b0;
   font-size: 8px;
   font-weight: 700;
