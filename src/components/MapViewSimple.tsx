@@ -1426,3 +1426,54 @@ const getAISStatusMessage = (source: AISSource, state: AISBackendState | null): 
     }
     return state.localNmeaPort === null
       ? 'Local AIS listener is disabled (NMEA_UDP_PORT=0).'
+      : `Waiting for VHF AIS data on UDP port ${state.localNmeaPort}.`;
+  }
+  if (state.internetError) return state.internetError;
+  if (!state.internetConnected) return 'Connecting to Open Waters AIS…';
+  return state.internetTargetCount > 0
+    ? `${state.internetTargetCount} Internet target${state.internetTargetCount === 1 ? '' : 's'} received.`
+    : 'Connected to Open Waters AIS; no targets reported in this area yet.';
+};
+
+const getAISDetectedTargetCount = (state: AISBackendState | null): number => {
+  if (!state) return 0;
+  return state.source === 'local' ? state.localTargetCount : state.internetTargetCount;
+};
+
+const getWindBarbSvg = (speedKnots: number, includeOutline = true): string => {
+  const roundedSpeed = Math.round(speedKnots / 5) * 5;
+  const paths: string[] = [];
+  const flags = Math.floor(roundedSpeed / 50);
+  const fullBarbs = Math.floor((roundedSpeed % 50) / 10);
+  const halfBarb = (roundedSpeed % 10) >= 5;
+  let y = 7;
+
+  paths.push('M24 42 L24 7');
+
+  for (let index = 0; index < flags; index += 1) {
+    paths.push(`M24 ${y} L40 ${y + 7} L24 ${y + 14} Z`);
+    y += 14;
+  }
+
+  for (let index = 0; index < fullBarbs; index += 1) {
+    paths.push(`M24 ${y} L39 ${y + 7}`);
+    y += 7;
+  }
+
+  if (halfBarb) {
+    paths.push(`M24 ${y} L32 ${y + 4}`);
+  }
+
+  const path = paths.join(' ');
+  if (!includeOutline) return path;
+
+  // #86 : code couleur par force de vent restauré (rouge > 30 kt, orange > 20 kt,
+  // blanc sinon). Le motif de suppression d'origine (clignotement à chaque
+  // reconstruction d'icône) n'existe plus : le rendu incrémental (#50) ne recrée
+  // une icône que si vitesse ou direction change, et le zoom par paliers (#62)
+  // a supprimé le churn de reconstruction.
+  const color = speedKnots > 30 ? '#ff4d4f' : speedKnots > 20 ? '#ff9f43' : '#fff';
+  return `<path d="${path}" fill="none" stroke="#10202a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+};
+
+export default MapViewSimple;
