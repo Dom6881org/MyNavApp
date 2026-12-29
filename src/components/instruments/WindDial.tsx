@@ -191,9 +191,6 @@ const WindDial: React.FC<WindDialProps> = ({
         className="wind-boat"
       />
 
-      <text x={CX} y={CY - 69} textAnchor="middle" className="wind-dial-true-label">
-        VENT VRAI
-      </text>
       <text x={CX} y={CY - 53} textAnchor="middle" className="wind-dial-true-readout">
         <tspan className="wind-dial-true-readout-label">TWS </tspan>
         <tspan className="wind-dial-true-value" data-testid="wind-dial-tws">
@@ -205,12 +202,6 @@ const WindDial: React.FC<WindDialProps> = ({
         <tspan className="wind-dial-true-value" data-testid="wind-dial-twa">
           {twaDisplay}
         </tspan>
-      </text>
-      {/* #230 : légende des deux flèches, couleurs cohérentes avec les readouts. */}
-      <text x={CX} y={CY + 45} textAnchor="middle" className="wind-dial-mode-label">
-        <tspan className="wind-dial-legend-true">VRAI (ambre)</tspan>
-        <tspan> · </tspan>
-        <tspan className="wind-dial-legend-apparent">APPARENT (bleu)</tspan>
       </text>
 
       {unavailableLabel && (

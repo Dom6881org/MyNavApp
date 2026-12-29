@@ -5,7 +5,7 @@ import WindDial from './WindDial';
 /** #230 : deux flèches simultanées — réel ambre, apparent bleu — sans switch. */
 
 describe('WindDial #230 : flèches réel + apparent simultanées', () => {
-  it('affiche les deux flèches avec leurs classes et une légende claire', () => {
+  it('affiche les deux flèches sans labels redondants', () => {
     const { container } = render(
       <WindDial twdDeg={261} twsKts={12} awaDeg={80} twaDeg={-45} />
     );
@@ -13,8 +13,11 @@ describe('WindDial #230 : flèches réel + apparent simultanées', () => {
     expect(screen.getByTestId('wind-arrow-apparent')).toBeTruthy();
     expect(container.querySelector('.wind-needle-true')).toBeTruthy();
     expect(container.querySelector('.wind-needle-apparent')).toBeTruthy();
-    expect(container.querySelector('.wind-dial-legend-true')?.textContent).toBe('VRAI (ambre)');
-    expect(container.querySelector('.wind-dial-legend-apparent')?.textContent).toBe('APPARENT (bleu)');
+    expect(container.querySelector('.wind-dial-true-label')).toBeNull();
+    expect(container.querySelector('.wind-dial-mode-label')).toBeNull();
+    expect(container.querySelector('svg.wind-dial')?.textContent).not.toContain('VENT VRAI');
+    expect(container.querySelector('svg.wind-dial')?.textContent).not.toContain('VRAI (ambre)');
+    expect(container.querySelector('svg.wind-dial')?.textContent).not.toContain('APPARENT (bleu)');
     const label = container.querySelector('svg.wind-dial')?.getAttribute('aria-label') ?? '';
     expect(label).toContain('True wind -45');
     expect(label).toContain('Apparent wind 80');
