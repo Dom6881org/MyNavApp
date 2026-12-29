@@ -1,3 +1,22 @@
+# MyNavApp v1.5.0 : instruments enrichis et UX OVERVIEW
+
+## Nouveautés
+- **Compas** (#205, #216, #232) : marque HDG ambre sur le pourtour du cadran complet et du 1/2 cadran, demi-cadran COURSE-UP corrigé, labels COG/HDG recentrés au centre de la rosace.
+- **Vitesse** (#217) : cadran façon moto avec SOG/STW, vitesse max et RESET ; parsing NMEA VHW pour alimenter STW.
+- **Vent** (#218, #220, #230, #241) : TWS/TWA directement sur le cadran, flèches réel ambre et apparent bleu simultanées, bandeau COASTAL/OVERVIEW partagé avec switch MÉTÉO/RÉEL/APPARENT, suppression des labels redondants.
+- **Profondeur** (#219, #229) : vue HELM alignée sur COASTAL et échelle adaptative jusqu'à 1000 m.
+- **OVERVIEW et navigation** (#227, #228, #233) : trace conservée entre les vues, onglet CONFIG dans la barre des vues, fenêtre flottante unique d'instrument au-dessus de la carte, déplaçable et minimisable.
+- **Finitions** (#231) : retrait du label « mode partagé : MÉTÉO » du bandeau.
+
+## Technique
+- `VERSION`, `package.json`, `package-lock.json` : 1.4.0 → 1.5.0 ; pin moteur inchangé `mynav-routing @ v0.6.0`.
+- `docs/archi.md` : en-tête v1.5.0.
+- Mises à jour de dépendances frontend et serveur : ecCodes, cfgrib, netCDF4, websockets, Vitest, ESLint, plugin React et types Node (PR #190-#195, #197, #198).
+- Captures visuelles validées en dark/light/night, notamment en 1440×900 et 1100×600.
+
+## Issues fermées (principales)
+#205, #216, #217, #218, #219, #220, #227, #228, #229, #230, #231, #232, #233, #241
+
 # MyNavApp v1.4.0 — Refonte des instruments, routage enrichi et tuiles offline
 
 ## Nouveautés

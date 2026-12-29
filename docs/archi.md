@@ -1,6 +1,6 @@
 # Architecture MyNavApp
 
-> Photographie de l'architecture **telle qu'elle existe** sur `main` (v1.4.0), rédigée par l'Agent Architecte (issue #64).
+> Photographie de l'architecture **telle qu'elle existe** sur `main` (v1.5.0), rédigée par l'Agent Architecte (issue #64).
 > Ce document doit être mis à jour dans la foulée de toute PR qui fait évoluer la structure, les interfaces ou les formats décrits ici.
 
 ## 1. Vue d'ensemble
