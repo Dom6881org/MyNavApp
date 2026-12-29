@@ -112,9 +112,6 @@ const InstrumentBand: React.FC<InstrumentBandProps> = ({ data, view = 'overview'
     <section className="instrument-band" data-testid={`${view}-band`} aria-label={`${viewLabel} · bandeau`}>
       <div className="instrument-band-header">
         <strong>{viewLabel} · BANDEAU</strong>
-        <span data-testid={`${view}-band-mode`}>
-          mode partagé : {WIND_STRIP_MODE_LABELS[mode]}{showFallback ? ' · repli' : ''}
-        </span>
       </div>
       <div className="overview-panel instrument-band-grid" role="group" aria-label={viewLabel}>
         <div className="overview-tile" data-testid={`${view}-course`}>
