@@ -1,16 +1,10 @@
 import React, { useState } from 'react';
 import type { NavigationData } from '../../types';
 import { formatRelativeAngle, normalizeDeg } from '../../utils/instrumentPrimitives';
-import {
-  readWindNeedleMode,
-  writeWindNeedleMode,
-  type WindNeedleMode
-} from '../../utils/instrumentMode';
 import { formatCoordinate } from '../../utils/formatCoordinate';
 import CompassDial from './CompassDial';
 import CompassHalfDial from './CompassHalfDial';
 import WindDial from './WindDial';
-import WindNeedleSwitch from './WindNeedleSwitch';
 import WindNumericGrid from './WindNumericGrid';
 import SpeedGauge from './SpeedGauge';
 import FramedReadouts from './FramedReadouts';
@@ -74,10 +68,6 @@ const HelmPanel: React.FC<HelmPanelProps> = ({ data, onResetMaxSpeed }) => {
   // #184 : un seul état de format pour tout le central (préférence
   // d'affichage, pas de données) ; pas de persistance pour l'instant.
   const [centralMode, setCentralMode] = useState<CentralDisplay>('dial');
-  // #188 : bord de vent sur l'aiguille du cadran (apparent par défaut,
-  // façon Raymarine) — persisté et partagé avec COASTAL et la rangée
-  // basse (mynav:wind-needle).
-  const [needleMode, setNeedleMode] = useState<WindNeedleMode>(readWindNeedleMode);
 
   const cog = data.compass?.cog ?? null;
   const hdg = data.compass?.heading ?? null;
@@ -329,20 +319,9 @@ const HelmPanel: React.FC<HelmPanelProps> = ({ data, onResetMaxSpeed }) => {
               twsKts={tws}
               awaDeg={awa}
               twaDeg={twa}
-              mode={needleMode}
               fill
             />
           </div>
-          {/* #188 v5 (retour n°1) : switch APPARENT|VRAI SOUS la rosace,
-              centré — absent du mode numérique. */}
-          <WindNeedleSwitch
-            mode={needleMode}
-            onChange={(m) => {
-              setNeedleMode(m);
-              writeWindNeedleMode(m);
-            }}
-            testId="helm-wind-needle-switch"
-          />
           {/* #182 retour n°13 : les QUATRE valeurs du vent en digital sous
               le cadran — TWS, AWS, TWA, AWA. #188 v5 : colorées par bord
               (ambre = vrai, bleu = apparent). */}

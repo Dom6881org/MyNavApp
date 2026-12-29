@@ -143,26 +143,15 @@ describe('HelmPanel', () => {
     expect(screen.getByTestId('helm-compact-wind').textContent).toContain('TWA 40°');
   });
 
-  it('#188 : switch APPARENT|VRAI au central VENT — défaut apparent, persisté, aiguille suit', () => {
-    window.localStorage.clear();
+  it('#230 : deux flèches simultanées au central VENT, sans switch', () => {
     render(<HelmPanel data={data()} />);
-    fireEvent.click(screen.getByTestId('helm-compact-wind')); // VENT au centre
-    const needleSwitch = screen.getByTestId('helm-wind-needle-switch');
-    expect(needleSwitch).toBeTruthy();
-    // #188 v5 (retour n°1) : le switch vit SOUS la rosace, dans le corps
-    // de la carte — plus dans le header.
-    expect(needleSwitch.closest('.instrument-card-header')).toBeNull();
-    expect(needleSwitch.closest('.helm-central-value')).toBeTruthy();
-    const segments = Array.from(needleSwitch.querySelectorAll('button'));
-    // APPARENT actif par défaut — aiguille sur AWA 45
-    expect(segments.find((b) => b.textContent === 'APPARENT')?.getAttribute('aria-pressed')).toBe('true');
-    expect(document.querySelector('svg.wind-dial')?.getAttribute('aria-label')).toContain('Apparent wind 45');
-    // clic VRAI : aiguille sur TWA 60 + persistance mynav:wind-needle
-    fireEvent.click(segments.find((b) => b.textContent === 'VRAI')!);
-    expect(segments.find((b) => b.textContent === 'VRAI')?.getAttribute('aria-pressed')).toBe('true');
-    expect(document.querySelector('svg.wind-dial')?.getAttribute('aria-label')).toContain('True wind 60');
-    expect(window.localStorage.getItem('mynav:wind-needle')).toBe('true');
-    window.localStorage.clear();
+    fireEvent.click(screen.getByTestId('helm-compact-wind'));
+    expect(screen.getByTestId('wind-arrow-true')).toBeTruthy();
+    expect(screen.getByTestId('wind-arrow-apparent')).toBeTruthy();
+    expect(screen.queryByTestId('helm-wind-needle-switch')).toBeNull();
+    const label = document.querySelector('svg.wind-dial')?.getAttribute('aria-label') ?? '';
+    expect(label).toContain('True wind 60');
+    expect(label).toContain('Apparent wind 45');
   });
 
   it('#188 v5 : vue numérique du VENT — 4 valeurs ÉGALES en 2×2 colorées par bord, PAS de switch', () => {
