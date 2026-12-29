@@ -17,9 +17,8 @@ INTERNET_POSITION_TYPES = {
     "AidsToNavigationReport",
 }
 INTERNET_STATIC_TYPES = {"ShipStaticData", "StaticDataReport"}
-# Open Waters requires source-specific reuse checks. These two feeds do not
-# currently allow MyNavApp to redistribute raw positions through its API.
-OPENWATERS_EXCLUDED_SOURCES = {"aishub", "aisstream"}
+# Every source is kept with its Open Waters attribution. Source-specific
+# reuse terms still apply to any redistribution beyond the personal map view.
 
 
 class LocalAISDecoder:
@@ -71,9 +70,6 @@ class LocalAISDecoder:
 def parse_internet_message(value: Any) -> dict[str, Any] | None:
     """Normalize one Open Waters AIS /v1 event for the shared target store."""
     if not isinstance(value, dict) or value.get("type") != "event":
-        return None
-    upstream_source = value.get("source")
-    if isinstance(upstream_source, str) and upstream_source.split(":", 1)[0] in OPENWATERS_EXCLUDED_SOURCES:
         return None
     message_type = value.get("msg_type")
     if message_type not in INTERNET_POSITION_TYPES | INTERNET_STATIC_TYPES:

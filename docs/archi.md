@@ -302,7 +302,7 @@ Téléchargement (Open-Météo) via `POST /api/grib/download`, piloté automatiq
 - **Local** : phrases AIVDM du flux NMEA UDP décodées par pyais (`server/ais.py`).
 - **Internet** : websocket natif Open Waters AIS `/v1/stream`, accès anonyme par défaut et jeton Bearer optionnel (`OPENWATERS_API_KEY`) ; User-Agent MyNavApp, bbox ±0,25° de latitude (longitude ajustée par cosinus), snapshot initial, ré-abonnement si le bateau bouge ≥ 0,1°, reconnexion exponentielle 2→60 s (#247).
 - **Fallback** : si la source demandée est `local` mais qu'aucune cible locale n'est fraîche, Open Waters AIS prend le relais sans clé obligatoire ; retour au local dès qu'une phrase AIS locale arrive.
-- Cibles expirées après 10 min selon `positionAt` lorsque disponible ; snapshot limité à 1 500 cibles (tri par fraîcheur) ; `POST /api/ais/replay-position` permet de forcer la zone en test. Les métadonnées `source`, `license` et `attribution` sont conservées et affichées avec les crédits Open Waters AIS ; les événements AISHub et AISstream sont exclus car leurs conditions ne permettent pas actuellement de rediffuser les positions brutes via l’API MyNavApp.
+- Cibles expirées après 10 min selon `positionAt` lorsque disponible ; snapshot limité à 1 500 cibles (tri par fraîcheur) ; `POST /api/ais/replay-position` permet de forcer la zone en test. Les métadonnées `source`, `license` et `attribution` sont conservées et affichées avec les crédits Open Waters AIS, y compris pour les événements AISHub et AISstream ; leurs conditions de réutilisation restent applicables à toute redistribution.
 
 ## 10. Routage
 

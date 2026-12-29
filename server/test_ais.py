@@ -88,17 +88,24 @@ class AisDecoderTests(unittest.TestCase):
         assert update is not None
         self.assertEqual(update["name"], "CLASS B VESSEL")
 
-    def test_rejects_sources_without_redistribution_terms(self) -> None:
+    def test_keeps_aishub_and_aisstream_with_attribution(self) -> None:
         for source in ("aishub", "aisstream"):
-            self.assertIsNone(parse_internet_message({
+            update = parse_internet_message({
                 "type": "event",
                 "source": source,
+                "license": "CC0-1.0",
+                "attribution": f"Open Waters AIS · {source}",
                 "msg_type": "PositionReport",
                 "mmsi": 123456789,
                 "lat": 48.1,
                 "lon": -4.5,
                 "message": {"UserID": 123456789, "Valid": True},
-            }))
+            })
+            self.assertIsNotNone(update)
+            assert update is not None
+            self.assertEqual(update["upstreamSource"], source)
+            self.assertEqual(update["license"], "CC0-1.0")
+            self.assertEqual(update["attribution"], f"Open Waters AIS · {source}")
 
     def test_rejects_non_event_and_position_without_coordinates(self) -> None:
         self.assertIsNone(parse_internet_message({"type": "welcome"}))
