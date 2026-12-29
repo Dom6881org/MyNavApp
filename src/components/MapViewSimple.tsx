@@ -542,9 +542,13 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
         if (previous.cog !== target.cog || previous.heading !== target.heading) {
           marker.setIcon(createAisIcon(L, target));
         }
-        if (previous.name !== target.name || previous.sog !== target.sog || previous.updatedAt !== target.updatedAt) {
-          marker.setTooltipContent(getAISTargetTooltip(target, aisSource));
-          marker.setPopupContent(getAISTargetPopup(target, aisSource));
+        if (previous.name !== target.name || previous.sog !== target.sog || previous.updatedAt !== target.updatedAt
+          || previous.source !== target.source || previous.positionAt !== target.positionAt
+          || previous.upstreamSource !== target.upstreamSource || previous.license !== target.license
+          || previous.attribution !== target.attribution) {
+          const targetSource = target.source ?? aisSource;
+          marker.setTooltipContent(getAISTargetTooltip(target, targetSource));
+          marker.setPopupContent(getAISTargetPopup(target, targetSource));
           marker.options.title = `${target.name ?? 'AIS target'} · MMSI ${target.mmsi}`;
         }
         marker.aisTarget = target;
@@ -555,13 +559,14 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
           zIndexOffset: 600,
           rotateWithView: true
         });
-        newMarker.bindTooltip(getAISTargetTooltip(target, aisSource), {
+        const targetSource = target.source ?? aisSource;
+        newMarker.bindTooltip(getAISTargetTooltip(target, targetSource), {
           direction: 'top',
           sticky: true,
           opacity: 1,
           className: TOOLTIP_CLASS
         });
-        newMarker.bindPopup(getAISTargetPopup(target, aisSource), POPUP_OPTIONS);
+        newMarker.bindPopup(getAISTargetPopup(target, targetSource), POPUP_OPTIONS);
         newMarker.aisTarget = target;
         newMarker.addTo(mapInstance.aisLayer);
         aisMarkersRef.current.set(target.mmsi, newMarker);
