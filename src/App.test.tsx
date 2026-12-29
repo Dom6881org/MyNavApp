@@ -1,0 +1,87 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import App from './App';
+
+const mockData = {
+  position: null,
+  speed: { speed: 5, sog: 5, stw: null, maxSpeed: null, averageSpeed: null },
+  wind: null,
+  apparentWind: null,
+  trueWind: null,
+  windGrid: [],
+  windForecastStatus: { isLoading: false, error: null, updatedAt: null, gridError: null },
+  compass: { heading: null, cog: null, magneticHeading: null, deviation: 0 },
+  depth: null,
+  gpsTime: null,
+  gpsAccuracy: null
+};
+
+vi.mock('./hooks', () => ({
+  useAISSettings: () => ({ isVisible: false, source: 'local', setSource: vi.fn(), setIsVisible: vi.fn() }),
+  useNavigationData: () => ({
+    navigationData: mockData,
+    resetMaxSpeed: vi.fn(),
+    requestWindGrid: vi.fn(),
+    isGPSEnabled: true,
+    gpsStatus: { isConnected: true, error: null, accuracy: null, lastUpdate: null },
+    navigationSource: 'nmea',
+    backendStatus: { isConnected: true, error: null },
+    aisState: null,
+    hasGPS: true,
+    toggleGPSConnection: vi.fn()
+  }),
+  useDashboardLayout: () => ({
+    layout: { instruments: [], theme: 'dark', units: 'metric' },
+    setTheme: vi.fn(),
+    setUnit: vi.fn()
+  }),
+  useTrackRecorder: () => ({
+    status: { recording: false },
+    tracks: [],
+    error: null,
+    isBusy: false,
+    refresh: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
+    remove: vi.fn()
+  }),
+  useRoutingInput: () => ({ plan: null, setStartFromPosition: vi.fn(), setFinishFromPosition: vi.fn() }),
+  useRoutingPolar: () => ({ polarId: 'polaire-sugar', polars: [] }),
+  useRoutingRoute: () => ({ route: null, compute: vi.fn() }),
+  useGrib: () => ({ status: { fresh: true }, isDownloading: false, download: vi.fn() })
+}));
+
+vi.mock('./components/MapView', () => ({ default: () => <div data-testid="map-view" /> }));
+vi.mock('./components', () => ({
+  InstrumentPanel: () => <div />,
+  MotionPanel: () => <div />,
+  RoutingPanel: () => <div />,
+  InstrumentModesPanel: ({ onModeChange }: { onModeChange?: (mode: string) => void }) => (
+    <div>
+      <button onClick={() => onModeChange?.('overview')}>OVERVIEW</button>
+      <button onClick={() => onModeChange?.('helm')}>HELM</button>
+    </div>
+  )
+}));
+vi.mock('./components/instruments/BottomInstrumentsPanel', () => ({ default: () => <div /> }));
+vi.mock('./components/instruments/InstrumentBand', () => ({ default: () => <div /> }));
+vi.mock('./components/instruments/HelmPanel', () => ({ default: () => <div /> }));
+vi.mock('./components/instruments/CoastalPanel', () => ({ default: () => <div /> }));
+
+describe('App #227', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.localStorage.setItem('mynav:ui-mode', 'overview');
+  });
+
+  it('la carte reste montée quand on change de vue', () => {
+    render(<App />);
+    expect(screen.getByTestId('map-view')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('HELM'));
+    expect(screen.getByTestId('map-view')).toBeInTheDocument();
+    expect(document.querySelector('.ui-stage-map')).toHaveStyle({ display: 'none' });
+    fireEvent.click(screen.getByText('OVERVIEW'));
+    expect(screen.getByTestId('map-view')).toBeInTheDocument();
+    expect(document.querySelector('.ui-stage-map')).not.toHaveStyle({ display: 'none' });
+  });
+});
