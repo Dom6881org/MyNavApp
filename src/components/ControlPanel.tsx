@@ -1,5 +1,11 @@
 import React from 'react';
 import { DashboardLayout, RoutingPolarSummary, UnitChangeHandler } from '../types';
+import {
+  FLOATING_INSTRUMENT_LABELS,
+  FLOATING_INSTRUMENT_TYPES,
+  parseFloatingInstrumentType,
+  type FloatingInstrumentType
+} from '../utils/floatingInstrument';
 
 interface ControlPanelProps {
   layout: DashboardLayout;
@@ -19,6 +25,8 @@ interface ControlPanelProps {
   routingPolars?: RoutingPolarSummary[];
   routingPolarId?: string | null;
   onRoutingPolarChange?: (id: string) => void;
+  floatingInstrument?: FloatingInstrumentType | null;
+  onFloatingInstrumentChange?: (type: FloatingInstrumentType | null) => void;
 }
 
 export type MapBaseStyle = 'standard' | 'muted' | 'faded';
@@ -40,7 +48,9 @@ const ControlPanel: React.FC<ControlPanelProps> = ({
   onMapBaseStyleChange,
   routingPolars,
   routingPolarId,
-  onRoutingPolarChange
+  onRoutingPolarChange,
+  floatingInstrument = null,
+  onFloatingInstrumentChange
 }) => {
 
   return (
@@ -98,6 +108,25 @@ const ControlPanel: React.FC<ControlPanelProps> = ({
                 {MAP_BASE_STYLE_LABELS[style]}
               </button>
             ))}
+          </div>
+        </div>
+      )}
+
+      {onFloatingInstrumentChange && (
+        <div className="control-section control-section-floating">
+          <h3>OVERVIEW · instrument flottant</h3>
+          <div className="unit-group">
+            <select
+              aria-label="Instrument flottant en configuration"
+              data-testid="config-floating-select"
+              value={floatingInstrument ?? ''}
+              onChange={event => onFloatingInstrumentChange(parseFloatingInstrumentType(event.target.value))}
+            >
+              <option value="">Aucun</option>
+              {FLOATING_INSTRUMENT_TYPES.map(type => (
+                <option key={type} value={type}>{FLOATING_INSTRUMENT_LABELS[type]}</option>
+              ))}
+            </select>
           </div>
         </div>
       )}

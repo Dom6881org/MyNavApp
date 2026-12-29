@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OverviewPanel from './OverviewPanel';
 import InstrumentBand from './InstrumentBand';
 import type { NavigationData } from '../../types';
@@ -102,5 +102,21 @@ describe('OverviewPanel / InstrumentBand #220', () => {
     expect(modeButton('overview', 'APPARENT').getAttribute('aria-pressed')).toBe('true');
     expect(modeButton('coastal', 'APPARENT').getAttribute('aria-pressed')).toBe('true');
     expect(window.localStorage.getItem('mynav:wind-strip-mode')).toBe('apparent');
+  });
+
+  it('choisit l’instrument flottant depuis le bandeau OVERVIEW (#233)', () => {
+    const onFloatingInstrumentChange = vi.fn();
+    render(
+      <InstrumentBand
+        data={data()}
+        view="overview"
+        floatingInstrument="wind"
+        onFloatingInstrumentChange={onFloatingInstrumentChange}
+      />
+    );
+    fireEvent.change(screen.getByTestId('overview-floating-select'), { target: { value: 'depth' } });
+    expect(onFloatingInstrumentChange).toHaveBeenCalledWith('depth');
+    fireEvent.change(screen.getByTestId('overview-floating-select'), { target: { value: '' } });
+    expect(onFloatingInstrumentChange).toHaveBeenLastCalledWith(null);
   });
 });

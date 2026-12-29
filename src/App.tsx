@@ -6,7 +6,9 @@ import InstrumentBand from './components/instruments/InstrumentBand';
 import HelmPanel from './components/instruments/HelmPanel';
 import CoastalPanel from './components/instruments/CoastalPanel';
 import ControlPanel, { MapBaseStyle } from './components/ControlPanel';
+import FloatingInstrument from './components/instruments/FloatingInstrument';
 import { getUiMode } from './utils/instrumentMode';
+import type { FloatingInstrumentType } from './utils/floatingInstrument';
 import type { UiMode } from './utils/instrumentMode';
 import { Position } from './types';
 import MapView from './components/MapView';
@@ -70,6 +72,10 @@ const App: React.FC = () => {
       // Storage unavailable: the choice only lasts for this session.
     }
   };
+
+  // #233 : un seul instrument flottant OVERVIEW, choisi dans le bandeau ou
+  // CONFIG. La sélection est conservée quand on passe par CONFIG.
+  const [floatingInstrument, setFloatingInstrument] = React.useState<FloatingInstrumentType | null>(null);
 
   // Routage (issue #15) : saisie départ/arrivée, panneau outil de la carte.
   // La polaire du bateau est un paramètre global de l'app (réglages carte).
@@ -249,7 +255,12 @@ const App: React.FC = () => {
                 y deviennent des tuiles cliquables de la colonne droite. */}
             {activeMode !== 'helm' && activeMode !== 'settings' && (
               <div className="overview-strip">
-                <InstrumentBand data={navigationData} view={activeMode === 'coastal' ? 'coastal' : 'overview'} />
+                <InstrumentBand
+                  data={navigationData}
+                  view={activeMode === 'coastal' ? 'coastal' : 'overview'}
+                  floatingInstrument={floatingInstrument}
+                  onFloatingInstrumentChange={setFloatingInstrument}
+                />
               </div>
             )}
             {/* HELM : panneau seul, plein écran — retour terrain Dom :
@@ -288,6 +299,8 @@ const App: React.FC = () => {
                   routingPolars={routingPolar.polars}
                   routingPolarId={routingPolar.polarId}
                   onRoutingPolarChange={routingPolar.setPolarId}
+                  floatingInstrument={floatingInstrument}
+                  onFloatingInstrumentChange={setFloatingInstrument}
                 />
               </div>
             )}
@@ -299,6 +312,15 @@ const App: React.FC = () => {
               <div className="ui-stage-map-body">
                 <div className="map-container">
                   {profiledMapView}
+                  {/* #233 : la fenêtre vit dans le conteneur de carte, bornée
+                      par FloatingInstrument lors du glisser. */}
+                  {activeMode === 'overview' && floatingInstrument !== null && (
+                    <FloatingInstrument
+                      data={navigationData}
+                      type={floatingInstrument}
+                      onMinimize={() => setFloatingInstrument(null)}
+                    />
+                  )}
                 </div>
                 {/* ROUTING : tout le routing dans le cartouche (#172) */}
                 {showMap && activeMode === 'prep' && (
