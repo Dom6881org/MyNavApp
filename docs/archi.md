@@ -18,14 +18,14 @@ Le moteur de routage (`mynav-routing`) est un paquet pip séparé, épinglé via
 flowchart TD
   subgraph Board["📡 À bord / serveur local"]
     NMEA["Instruments NMEA<br/>UDP :10111"]
-    AIS["AIS<br/>local (AIVDM) + AISstream.io"]
+    AIS["AIS<br/>local (AIVDM) + Open Waters AIS"]
     GRIB["Fichiers GRIB<br/>(cache local)"]
     GEBCO["Bathyométrie GEBCO<br/>(optionnel, NetCDF/.npz)"]
   end
   subgraph Server["🐍 Backend Python (server/)"]
     API["API HTTP / SSE<br/>(app.py, 127.0.0.1:3001)"]
     NMEA_P["Parse NMEA<br/>(checksum XOR)"]
-    AIS_P["Traitement AIS<br/>(pyais + AISstream)"]
+    AIS_P["Traitement AIS<br/>(pyais + Open Waters AIS)"]
     TILES["Proxy tuiles<br/>OSM + OpenSeaMap<br/>(cache disque)"]
     DOWNLOAD["⬇️ Outil offline<br/>download_tiles.py<br/>+ update_tiles.bat"]
     ROUTE_SRV["routing.py<br/>adaptateur moteur"]
@@ -99,7 +99,7 @@ flowchart LR
   subgraph Back["Backend Python — server/app.py (127.0.0.1:3001)"]
     HTTP["ThreadingHTTPServer\nJSON + SSE + tuiles"]
     NMEAL["Thread nmea-udp\n0.0.0.0:10111"]
-    AISW["Thread aisstream\nwebsocket AISstream"]
+    AISW["Thread ais-openwaters\nwebsocket Open Waters AIS"]
     EXP["Thread ais-expiry"]
     STATE[("État navigation\nen mémoire (state_lock)")]
   end
@@ -107,7 +107,7 @@ flowchart LR
     INSTR["Instruments NMEA\n(GPS, sondeur, girouette, compas)"]
     OSM["Tuiles OSM + OpenSeaMap"]
     OM["API Open-Météo\n(point + prévisions + GRIB)"]
-    AISR["AISstream.io"]
+    AISR["Open Waters AIS"]
     MOTOR["mynav-routing v0.6.0\n(import Python)"]
   end
   INSTR -->|"phrases NMEA UDP"| NMEAL --> STATE
@@ -157,13 +157,13 @@ flowchart LR
 | Contrat | `shared/navigation.ts` | Types TypeScript partagés, réexportés par `src/types` — contrat unique front/back |
 | Backend | `server/app.py` | Serveur HTTP multi-threads, état, SSE, tuiles, AIS, tracks |
 | Backend | `server/nmea.py` | Analyse des phrases NMEA (voir §4) |
-| Backend | `server/ais.py` | Décodage AIS local (pyais) et des messages AISstream |
+| Backend | `server/ais.py` | Décodage AIS local (pyais) et des messages Open Waters AIS |
 | Backend | `server/grib.py` | Téléchargement, statut et échantillonnage GRIB (ecCodes/xarray/cfgrib) |
 | Backend | `server/routing.py` | Adaptateur du moteur `mynav-routing` (calcul de route, polaires) |
 | Backend | `server/tracks.py` | Enregistreur de traces (JSONL) + export GeoJSON/GPX/CSV |
 | Moteur | `mynav-routing` (pip, pin `v0.6.0`) | Routage à voile isochrone, échantillonnage GRIB, relais moteur B1, GeoJSON |
 
-Le backend n'utilise **aucun framework web** : `http.server` de la stdlib, threads dédiés pour NMEA et AISstream, état global protégé par un `threading.RLock` (`state_lock`).
+Le backend n'utilise **aucun framework web** : `http.server` de la stdlib, threads dédiés pour NMEA et Open Waters AIS, état global protégé par un `threading.RLock` (`state_lock`).
 
 ## 3. Sources de navigation et priorités
 
@@ -244,7 +244,7 @@ Toutes les réponses sont JSON (`{ "error": "…" }` en cas d'erreur), `Cache-Co
 |---|---|---|
 | `/api/navigation/browser` | `BrowserNavigationUpdate` (validé par `_valid_browser_update`) | `202` + snapshot |
 | `/api/ais/settings` | `{ source: local\|internet, visible: bool }` | `202` + snapshot |
-| `/api/ais/replay-position` | `{ position }` ou `{ position: null }` — force la zone AISstream en tests (valide 5 s) | `202 { ok }` |
+| `/api/ais/replay-position` | `{ position }` ou `{ position: null }` — force la zone Open Waters AIS en tests (valide 5 s) | `202 { ok }` |
 | `/api/routing/compute` | plan (le champ `wind` du client est ignoré — autorité vent serveur, C2/#102 ; `engineBelowKts` optionnel : seuil moteur B1, 0 < x ≤ 10, absent/null = pur voile) | `RoutingRouteResult` (avec `motorFlags` par point + echo `engineBelowKts` ; `wind` = **echo du vent réellement utilisé au départ** #135 — GRIB échantillonné si `windSource == 'grib'`, vent du plan en constant — et `windAvg` = moyenne **vectorielle** u/v le long de la route, `null` hors GRIB ou si échec d'échantillonnage ; `startInGrib` (#141) : `false` = départ hors zone du champ GRIB — le moteur nearest-clippe sans erreur, le panneau affiche un avertissement, `null` = vent sans emprise connue) ; `422` si plan invalide |
 | `/api/routing/jobs` | même payload que `/api/routing/compute` | `202 { jobId }` ; calcul isolé en subprocess ; `429` si trop de jobs actifs (R2) |
 | `/api/grib/download` | `{ south, north, west, east, horizonH = 72 }` | `GribStatus` ; `503` si échec |
@@ -300,9 +300,9 @@ Téléchargement (Open-Météo) via `POST /api/grib/download`, piloté automatiq
 ## 9. AIS
 
 - **Local** : phrases AIVDM du flux NMEA UDP décodées par pyais (`server/ais.py`).
-- **Internet** : websocket AISstream.io (clé `AISSTREAM_API_KEY`), bbox ±0,25° de latitude (longitude ajustée par cosinus), ré-abonnement si le bateau bouge ≥ 0,1°, reconnexion exponentielle 2→60 s.
-- **Fallback** : si la source demandée est `local` mais qu'aucune cible locale n'est fraîche et qu'une clé est configurée, l'internet prend le relais ; retour au local dès qu'une phrase AIS locale arrive.
-- Cibles expirées après 10 min ; snapshot limité à 1 500 cibles (tri par fraîcheur) ; `POST /api/ais/replay-position` permet de forcer la zone en test.
+- **Internet** : websocket natif Open Waters AIS `/v1/stream`, accès anonyme par défaut et jeton Bearer optionnel (`OPENWATERS_API_KEY`) ; User-Agent MyNavApp, bbox ±0,25° de latitude (longitude ajustée par cosinus), snapshot initial, ré-abonnement si le bateau bouge ≥ 0,1°, reconnexion exponentielle 2→60 s (#247).
+- **Fallback** : si la source demandée est `local` mais qu'aucune cible locale n'est fraîche, Open Waters AIS prend le relais sans clé obligatoire ; retour au local dès qu'une phrase AIS locale arrive.
+- Cibles expirées après 10 min selon `positionAt` lorsque disponible ; snapshot limité à 1 500 cibles (tri par fraîcheur) ; `POST /api/ais/replay-position` permet de forcer la zone en test. Les métadonnées `source`, `license` et `attribution` sont conservées et affichées avec les crédits Open Waters AIS, y compris pour les événements AISHub et AISstream ; leurs conditions de réutilisation restent applicables à toute redistribution.
 
 ## 10. Routage
 
@@ -327,7 +327,7 @@ Le backend proxifie les tuiles **OSM** et **OpenSeaMap** (seamarks) avec cache d
 | `HOST` / `PORT` | `127.0.0.1` / `3001` | Écoute HTTP du backend |
 | `NMEA_UDP_HOST` / `NMEA_UDP_PORT` | `0.0.0.0` / `10111` | Écoute NMEA UDP (port `0` = désactivé) |
 | `TILES_DIR` / `TRACKS_DIR` | `./tiles` / `./tracks` | Cache tuiles / traces JSONL |
-| `AISSTREAM_API_KEY` | vide | Active l'AIS internet |
+| `OPENWATERS_API_KEY` | vide | Jeton Open Waters AIS optionnel pour augmenter les limites ; accès anonyme sinon |
 | `ROUTING_MAX_ACTIVE_JOBS` | `2` | Nombre max de jobs de routage actifs (R2) ; au-delà : `429` |
 | `NODE_ENV=production` | — | Le backend sert `dist/` (SPA) |
 | `VITE_HTTPS_CERT` / `VITE_HTTPS_KEY` | vide | HTTPS du serveur Vite en LAN (mkcert) — requis pour la géolocalisation sur appareils mobiles |

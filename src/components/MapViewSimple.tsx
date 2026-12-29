@@ -194,6 +194,11 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
     target.latitude >= -90 && target.latitude <= 90 &&
     target.longitude >= -180 && target.longitude <= 180
   ), [aisTargets]);
+  const aisCredits = useMemo(() => Array.from(new Set(
+    visibleAISTargets
+      .map(target => target.attribution)
+      .filter((credit): credit is string => Boolean(credit))
+  )), [visibleAISTargets]);
   
   // Load Leaflet library
   useEffect(() => {
@@ -537,9 +542,13 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
         if (previous.cog !== target.cog || previous.heading !== target.heading) {
           marker.setIcon(createAisIcon(L, target));
         }
-        if (previous.name !== target.name || previous.sog !== target.sog || previous.updatedAt !== target.updatedAt) {
-          marker.setTooltipContent(getAISTargetTooltip(target, aisSource));
-          marker.setPopupContent(getAISTargetPopup(target, aisSource));
+        if (previous.name !== target.name || previous.sog !== target.sog || previous.updatedAt !== target.updatedAt
+          || previous.source !== target.source || previous.positionAt !== target.positionAt
+          || previous.upstreamSource !== target.upstreamSource || previous.license !== target.license
+          || previous.attribution !== target.attribution) {
+          const targetSource = target.source ?? aisSource;
+          marker.setTooltipContent(getAISTargetTooltip(target, targetSource));
+          marker.setPopupContent(getAISTargetPopup(target, targetSource));
           marker.options.title = `${target.name ?? 'AIS target'} · MMSI ${target.mmsi}`;
         }
         marker.aisTarget = target;
@@ -550,13 +559,14 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
           zIndexOffset: 600,
           rotateWithView: true
         });
-        newMarker.bindTooltip(getAISTargetTooltip(target, aisSource), {
+        const targetSource = target.source ?? aisSource;
+        newMarker.bindTooltip(getAISTargetTooltip(target, targetSource), {
           direction: 'top',
           sticky: true,
           opacity: 1,
           className: TOOLTIP_CLASS
         });
-        newMarker.bindPopup(getAISTargetPopup(target, aisSource), POPUP_OPTIONS);
+        newMarker.bindPopup(getAISTargetPopup(target, targetSource), POPUP_OPTIONS);
         newMarker.aisTarget = target;
         newMarker.addTo(mapInstance.aisLayer);
         aisMarkersRef.current.set(target.mmsi, newMarker);
@@ -922,7 +932,7 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
                       onChange={event => onAISSourceChange?.(event.target.value as AISSource)}
                     >
                       <option value="local">Local VHF · NMEA/UDP</option>
-                      <option value="internet">Internet · AISstream</option>
+                      <option value="internet">Internet · Open Waters AIS</option>
                     </select>
                   </label>
                   <label className="ais-map-visibility">
@@ -940,9 +950,14 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
                   <div className="ais-map-status" role="status">
                     {getAISStatusMessage(aisSource, aisState)}
                   </div>
-                  {aisSource === 'internet' && (
+                  {(aisSource === 'internet' || aisState?.source === 'internet') && (
                     <div className="ais-map-coverage">
-                      AISstream area: about 15 NM around the latest GPS position
+                      <div>Open Waters AIS area: about 15 NM around the latest GPS position</div>
+                      <div>
+                        AIS data: <a href="https://openwaters.io/ais/" target="_blank" rel="noreferrer">Open Waters AIS</a>
+                        {' · '}<a href="https://openwaters.io/ais/faq/license/" target="_blank" rel="noreferrer">Sources & licenses</a>
+                      </div>
+                      {aisCredits.map(credit => <div key={credit}>{credit}</div>)}
                     </div>
                   )}
                   {visibleAISTargets.length > 0 && (
@@ -1354,10 +1369,13 @@ const buildInfoCard = (title: string, rows: Array<[string, string]>, note?: stri
 
 const getAISTargetTooltip = (target: AISTarget, source: AISSource): string => {
   const speed = target.sog === null ? '—' : `${target.sog.toFixed(1)} kn`;
+  const note = source === 'local'
+    ? 'Local VHF AIS'
+    : `Internet AIS · Open Waters AIS${target.upstreamSource ? ` · ${escapeHtml(target.upstreamSource)}` : ''}`;
   return buildInfoCard(
     escapeHtml(target.name ?? 'Unknown vessel'),
     [['MMSI', escapeHtml(target.mmsi)], ['SOG', speed]],
-    source === 'local' ? 'Local VHF AIS' : 'Internet AIS · AISstream',
+    note,
     'nav-card-ais'
   );
 };
@@ -1365,18 +1383,23 @@ const getAISTargetTooltip = (target: AISTarget, source: AISSource): string => {
 const getAISTargetPopup = (target: AISTarget, source: AISSource): string => {
   const course = target.cog === null ? '—' : `${target.cog.toFixed(0)}°`;
   const heading = target.heading === null ? '—' : `${target.heading.toFixed(0)}°`;
-  const updated = new Date(target.updatedAt).toLocaleTimeString('en-GB');
+  const updated = new Date(target.positionAt ?? target.updatedAt).toLocaleTimeString('en-GB');
+  const rows: Array<[string, string]> = [
+    ['MMSI', escapeHtml(target.mmsi)],
+    ['SOG', target.sog === null ? '—' : `${target.sog.toFixed(1)} kn`],
+    ['COG', course],
+    ['HDG', heading],
+    ['Source', source === 'local' ? 'Local VHF' : target.upstreamSource ? `Open Waters · ${escapeHtml(target.upstreamSource)}` : 'Open Waters AIS']
+  ];
+  if (target.license) rows.push(['License', escapeHtml(target.license)]);
+  rows.push(['Last report', updated]);
+  const credit = source === 'internet'
+    ? `${target.attribution ? `${escapeHtml(target.attribution)}<br>` : ''}<a href="https://openwaters.io/ais/faq/license/" target="_blank" rel="noreferrer">Sources & licenses</a><br>`
+    : '';
   return buildInfoCard(
     escapeHtml(target.name ?? 'Unknown vessel'),
-    [
-      ['MMSI', escapeHtml(target.mmsi)],
-      ['SOG', target.sog === null ? '—' : `${target.sog.toFixed(1)} kn`],
-      ['COG', course],
-      ['HDG', heading],
-      ['Source', source === 'local' ? 'Local VHF' : 'AISstream'],
-      ['Last report', updated]
-    ],
-    'AIS positions may be delayed; not for collision avoidance.',
+    rows,
+    `${credit}AIS positions may be delayed; not for collision avoidance.`,
     'nav-card-ais'
   );
 };
@@ -1395,12 +1418,12 @@ const getWindTooltip = (wind: WindData): string => buildInfoCard('Wind forecast'
 const getAISStatusMessage = (source: AISSource, state: AISBackendState | null): string => {
   if (!state) return 'Waiting for local navigation backend.';
   if (state.source === 'internet' && source === 'local') {
-    // Local AIS is silent: the backend fell back to AISstream targets.
+    // Local AIS is silent: the backend fell back to Open Waters AIS targets.
     if (state.internetError) return `No local AIS data · ${state.internetError}`;
-    if (!state.internetConnected) return 'No local AIS data · connecting to AISstream…';
+    if (!state.internetConnected) return 'No local AIS data · connecting to Open Waters AIS…';
     return state.internetTargetCount > 0
       ? `No local AIS data · ${state.internetTargetCount} Internet target${state.internetTargetCount === 1 ? '' : 's'} received.`
-      : 'No local AIS data · connected to AISstream, no targets in this area yet.';
+      : 'No local AIS data · connected to Open Waters AIS, no targets in this area yet.';
   }
   if (state.source === 'local') {
     if (state.localTargetCount > 0) {
@@ -1410,12 +1433,11 @@ const getAISStatusMessage = (source: AISSource, state: AISBackendState | null): 
       ? 'Local AIS listener is disabled (NMEA_UDP_PORT=0).'
       : `Waiting for VHF AIS data on UDP port ${state.localNmeaPort}.`;
   }
-  if (!state.internetConfigured) return 'Set AISSTREAM_API_KEY on the server to enable Internet AIS.';
   if (state.internetError) return state.internetError;
-  if (!state.internetConnected) return 'Connecting to AISstream…';
+  if (!state.internetConnected) return 'Connecting to Open Waters AIS…';
   return state.internetTargetCount > 0
     ? `${state.internetTargetCount} Internet target${state.internetTargetCount === 1 ? '' : 's'} received.`
-    : 'Connected to AISstream; no targets reported in this area yet.';
+    : 'Connected to Open Waters AIS; no targets reported in this area yet.';
 };
 
 const getAISDetectedTargetCount = (state: AISBackendState | null): number => {

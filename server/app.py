@@ -51,7 +51,9 @@ TRACKS_DIR = os.environ.get("TRACKS_DIR", str(PROJECT_ROOT / "tracks"))
 TILE_LAYERS = ("osm", "seamark")
 TILE_USER_AGENT = "MyNavApp/1.0 tile proxy (+https://github.com/Dom6881org/MyNavApp)"
 MAX_TILE_BYTES = 1_048_576
-AISSTREAM_API_KEY = os.environ.get("AISSTREAM_API_KEY", "").strip()
+OPENWATERS_API_KEY = os.environ.get("OPENWATERS_API_KEY", "").strip()
+OPENWATERS_STREAM_URL = "wss://ais.openwaters.io/v1/stream"
+OPENWATERS_USER_AGENT = "MyNavApp/1.5.0 (+https://github.com/Dom6881org/MyNavApp)"
 IS_PRODUCTION = os.environ.get("NODE_ENV") == "production"
 NMEA_FRESHNESS_MS = 5000
 BROWSER_FRESHNESS_MS = 10_000
@@ -114,13 +116,15 @@ def _internet_ais_wanted(source: str, visible: bool, local_fresh_count: int) -> 
         return False
     if source == "internet":
         return True
-    return source == "local" and bool(AISSTREAM_API_KEY) and local_fresh_count == 0
+    # Open Waters AIS allows anonymous access, so Internet AIS is also the
+    # fallback whenever the local receiver has no fresh targets.
+    return source == "local" and local_fresh_count == 0
 
 
 def _fresh_local_ais_count(now: int) -> int:
     with state_lock:
         return sum(
-            now - target["updatedAt"] <= AIS_FRESHNESS_MS
+            now - target.get("positionAt", target["updatedAt"]) <= AIS_FRESHNESS_MS
             for target in ais_targets["local"].values()
         )
 
@@ -154,21 +158,23 @@ def combine_fields() -> dict[str, Any]:
         source = "nmea" if nmea_connected else "browser" if browser_fresh else "none"
         updated_at = last_nmea_message_at if nmea_connected else browser_navigation["receivedAt"] if browser_fresh and browser_navigation else None
         local_target_count = sum(
-            now - target["updatedAt"] <= AIS_FRESHNESS_MS for target in ais_targets["local"].values()
+            now - target.get("positionAt", target["updatedAt"]) <= AIS_FRESHNESS_MS
+            for target in ais_targets["local"].values()
         )
         internet_target_count = sum(
-            now - target["updatedAt"] <= AIS_FRESHNESS_MS for target in ais_targets["internet"].values()
+            now - target.get("positionAt", target["updatedAt"]) <= AIS_FRESHNESS_MS
+            for target in ais_targets["internet"].values()
         )
-        # Fall back to Internet targets while the local NMEA stream carries no
-        # AIS data and an AISstream key is configured on the server.
+        # Fall back to Open Waters AIS while the local NMEA stream carries no
+        # AIS data. Anonymous access does not require an API key.
         effective_source = (
             "internet"
-            if ais_source == "local" and local_target_count == 0 and AISSTREAM_API_KEY
+            if ais_source == "local" and local_target_count == 0
             else ais_source
         )
         selected_targets = [
             target for target in ais_targets[effective_source].values()
-            if now - target["updatedAt"] <= AIS_FRESHNESS_MS
+            if now - target.get("positionAt", target["updatedAt"]) <= AIS_FRESHNESS_MS
         ]
         selected_targets.sort(key=lambda target: target["updatedAt"], reverse=True)
         ais = {
@@ -178,7 +184,8 @@ def combine_fields() -> dict[str, Any]:
             "targets": selected_targets[:AIS_TARGET_LIMIT],
             "localTargetCount": local_target_count,
             "internetTargetCount": internet_target_count,
-            "internetConfigured": bool(AISSTREAM_API_KEY),
+            # Open Waters AIS works anonymously; the optional key only raises limits.
+            "internetConfigured": True,
             "internetConnected": ais_internet_connected,
             "internetError": ais_internet_error,
         }
@@ -238,18 +245,48 @@ def _upsert_ais_target(update: dict[str, Any]) -> None:
         existing = targets.get(update["mmsi"], {})
         if "latitude" not in update and "latitude" not in existing:
             return
+        existing_position_at = existing.get("positionAt")
+        incoming_position_at = update.get("positionAt")
+        if (
+            "latitude" in update
+            and existing.get("latitude") is not None
+            and incoming_position_at is not None
+            and existing_position_at is not None
+            and incoming_position_at < existing_position_at
+        ):
+            # A snapshot or a delayed static report must not replace a newer
+            # position with stale coordinates and navigation fields.
+            update = {
+                key: value for key, value in update.items()
+                if key not in {
+                    "latitude", "longitude", "positionAt", "sog", "cog",
+                    "heading", "navigationalStatus",
+                }
+            }
+        position_refreshed = "latitude" in update
         target = {
             "mmsi": update["mmsi"],
             "name": None,
             "latitude": existing.get("latitude"),
             "longitude": existing.get("longitude"),
+            "positionAt": existing_position_at,
             "sog": None,
             "cog": None,
             "heading": None,
             "navigationalStatus": None,
+            "upstreamSource": None,
+            "license": None,
+            "attribution": None,
             **existing,
             **update,
         }
+        target["updatedAt"] = max(existing.get("updatedAt", 0), update.get("updatedAt", 0))
+        if position_refreshed:
+            target["positionAt"] = update.get("positionAt", update["updatedAt"])
+        elif existing_position_at is not None:
+            target["positionAt"] = existing_position_at
+        else:
+            target.pop("positionAt", None)
         targets[update["mmsi"]] = target
         if len(targets) > AIS_TARGET_LIMIT * 2:
             oldest = sorted(targets, key=lambda mmsi: targets[mmsi]["updatedAt"])
@@ -257,7 +294,7 @@ def _upsert_ais_target(update: dict[str, Any]) -> None:
                 del targets[mmsi]
 
 
-def _aisstream_subscription(position: dict[str, float]) -> dict[str, Any]:
+def _openwaters_subscription(position: dict[str, float]) -> dict[str, Any]:
     latitude = position["latitude"]
     longitude = position["longitude"]
     lat_delta = 0.25
@@ -268,27 +305,20 @@ def _aisstream_subscription(position: dict[str, float]) -> dict[str, Any]:
     east = longitude + lon_delta
     if west < -180:
         bounding_boxes = [
-            [[south, west + 360], [north, 180]],
-            [[south, -180], [north, east]],
+            [south, west + 360, north, 180],
+            [south, -180, north, east],
         ]
     elif east > 180:
         bounding_boxes = [
-            [[south, west], [north, 180]],
-            [[south, -180], [north, east - 360]],
+            [south, west, north, 180],
+            [south, -180, north, east - 360],
         ]
     else:
-        bounding_boxes = [[[south, west], [north, east]]]
+        bounding_boxes = [[south, west, north, east]]
     return {
-        "APIKey": AISSTREAM_API_KEY,
-        "BoundingBoxes": bounding_boxes,
-        "FilterMessageTypes": [
-            "PositionReport",
-            "StandardClassBPositionReport",
-            "ExtendedClassBPositionReport",
-            "LongRangeAisBroadcastMessage",
-            "ShipStaticData",
-            "StaticDataReport",
-        ],
+        "type": "subscribe",
+        "bbox": bounding_boxes,
+        "snapshot": True,
     }
 
 
@@ -328,7 +358,7 @@ def _set_ais_connection(connected: bool, error: str | None = None) -> None:
         broadcast_navigation()
 
 
-def _aisstream_worker() -> None:
+def _openwaters_worker() -> None:
     reconnect_delay = 2
     while not stop_event.is_set():
         with state_lock:
@@ -338,25 +368,24 @@ def _aisstream_worker() -> None:
             _set_ais_connection(False)
             stop_event.wait(1)
             continue
-        if not AISSTREAM_API_KEY:
-            _set_ais_connection(False, "Set AISSTREAM_API_KEY to enable Internet AIS.")
-            stop_event.wait(3)
-            continue
         position = _current_ais_position()
         if position is None:
-            _set_ais_connection(False, "Waiting for a GPS position to select the AISstream coverage area.")
+            _set_ais_connection(False, "Waiting for a GPS position to select the Open Waters AIS coverage area.")
             stop_event.wait(2)
             continue
+        headers = {"Authorization": f"Bearer {OPENWATERS_API_KEY}"} if OPENWATERS_API_KEY else None
         try:
             with connect_websocket(
-                "wss://stream.aisstream.io/v0/stream",
+                OPENWATERS_STREAM_URL,
                 compression="deflate",
+                additional_headers=headers,
+                user_agent_header=OPENWATERS_USER_AGENT,
                 open_timeout=10,
                 ping_interval=20,
                 ping_timeout=20,
                 max_size=1_048_576,
             ) as websocket:
-                websocket.send(json.dumps(_aisstream_subscription(position), separators=(",", ":")))
+                websocket.send(json.dumps(_openwaters_subscription(position), separators=(",", ":")))
                 _set_ais_connection(True)
                 reconnect_delay = 2
                 last_subscription_position = position
@@ -370,16 +399,17 @@ def _aisstream_worker() -> None:
                         abs(current_position["latitude"] - last_subscription_position["latitude"]) >= 0.1
                         or abs(current_position["longitude"] - last_subscription_position["longitude"]) >= 0.1
                     ):
-                        websocket.send(json.dumps(_aisstream_subscription(current_position), separators=(",", ":")))
+                        websocket.send(json.dumps(_openwaters_subscription(current_position), separators=(",", ":")))
                         last_subscription_position = current_position
                     try:
                         raw_message = websocket.recv(timeout=1)
                     except TimeoutError:
                         continue
                     value = json.loads(raw_message)
-                    if isinstance(value, dict) and value.get("MessageType") == "SubscriptionConfirmation":
-                        if not value.get("Message", {}).get("CompressionEnabled"):
-                            raise RuntimeError("AISstream did not negotiate WebSocket compression.")
+                    if not isinstance(value, dict):
+                        continue
+                    if value.get("type") == "error":
+                        _set_ais_connection(True, f"Open Waters AIS: {value.get('error', 'unknown error')}")
                         continue
                     update = parse_internet_message(value)
                     if update:
@@ -388,7 +418,7 @@ def _aisstream_worker() -> None:
         except Exception as error:
             if stop_event.is_set():
                 break
-            message = f"AISstream connection failed ({type(error).__name__})."
+            message = f"Open Waters AIS connection failed ({type(error).__name__})."
             print(message)
             _set_ais_connection(False, message)
             stop_event.wait(reconnect_delay)
@@ -402,7 +432,10 @@ def _expire_ais_targets() -> None:
         cutoff = int(time.time() * 1000) - AIS_FRESHNESS_MS
         with state_lock:
             for targets in ais_targets.values():
-                expired = [mmsi for mmsi, target in targets.items() if target["updatedAt"] < cutoff]
+                expired = [
+                    mmsi for mmsi, target in targets.items()
+                    if target.get("positionAt", target["updatedAt"]) < cutoff
+                ]
                 for mmsi in expired:
                     del targets[mmsi]
         broadcast_navigation()
@@ -976,7 +1009,7 @@ def main() -> None:
 
     if NMEA_PORT:
         threading.Thread(target=_nmea_listener, name="nmea-udp", daemon=True).start()
-    threading.Thread(target=_aisstream_worker, name="aisstream", daemon=True).start()
+    threading.Thread(target=_openwaters_worker, name="ais-openwaters", daemon=True).start()
     threading.Thread(target=_expire_ais_targets, name="ais-expiry", daemon=True).start()
     print(f"Navigation backend listening on http://{HOST}:{PORT}")
     print(f"NMEA UDP {'listening on ' + NMEA_HOST + ':' + str(NMEA_PORT) if NMEA_PORT else 'disabled'}")

@@ -104,6 +104,13 @@ export interface AISTarget {
   heading: number | null;
   navigationalStatus: number | null;
   updatedAt: number;
+  /** Timestamp of the reported position, when supplied by the AIS provider. */
+  positionAt?: number | null;
+  source?: AISSource;
+  /** Upstream Open Waters source, license and attribution for credited display. */
+  upstreamSource?: string | null;
+  license?: string | null;
+  attribution?: string | null;
 }
 
 export interface AISBackendState {
