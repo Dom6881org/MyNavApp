@@ -1,9 +1,25 @@
 import math
 import time
+from datetime import datetime, timezone
 from typing import Any
 
 from pyais import decode
 from pyais.exceptions import AISBaseException
+
+
+INTERNET_POSITION_TYPES = {
+    "PositionReport",
+    "StandardClassBPositionReport",
+    "ExtendedClassBPositionReport",
+    "LongRangeAisBroadcastMessage",
+    "StandardSearchAndRescueAircraftReport",
+    "BaseStationReport",
+    "AidsToNavigationReport",
+}
+INTERNET_STATIC_TYPES = {"ShipStaticData", "StaticDataReport"}
+# Open Waters requires source-specific reuse checks. These two feeds do not
+# currently allow MyNavApp to redistribute raw positions through its API.
+OPENWATERS_EXCLUDED_SOURCES = {"aishub", "aisstream"}
 
 
 class LocalAISDecoder:
@@ -53,31 +69,60 @@ class LocalAISDecoder:
 
 
 def parse_internet_message(value: Any) -> dict[str, Any] | None:
-    if not isinstance(value, dict) or value.get("MessageType") not in (
-        "PositionReport",
-        "StandardClassBPositionReport",
-        "ExtendedClassBPositionReport",
-        "LongRangeAisBroadcastMessage",
-        "ShipStaticData",
-        "StaticDataReport",
-    ):
+    """Normalize one Open Waters AIS /v1 event for the shared target store."""
+    if not isinstance(value, dict) or value.get("type") != "event":
         return None
-    metadata = value.get("MetaData")
-    message = value.get("Message")
-    if not isinstance(metadata, dict) or not isinstance(message, dict):
+    upstream_source = value.get("source")
+    if isinstance(upstream_source, str) and upstream_source.split(":", 1)[0] in OPENWATERS_EXCLUDED_SOURCES:
         return None
-    payload = message.get(value["MessageType"])
-    if not isinstance(payload, dict):
+    message_type = value.get("msg_type")
+    if message_type not in INTERNET_POSITION_TYPES | INTERNET_STATIC_TYPES:
         return None
-    if payload.get("Valid") is False:
+    payload = value.get("message")
+    if not isinstance(payload, dict) or payload.get("Valid") is False:
         return None
-    merged = {**metadata, **payload}
+    merged = {**payload, **value}
     update = _target_update(merged, "internet")
     if update is None:
         return None
-    if value["MessageType"] not in ("ShipStaticData", "StaticDataReport") and "latitude" not in update:
+    if message_type not in INTERNET_STATIC_TYPES and "latitude" not in update:
         return None
+    event_time = _timestamp_ms(value.get("time"))
+    if event_time is not None:
+        update["updatedAt"] = event_time
+    if "latitude" in update:
+        position_at = _timestamp_ms(value.get("position_at")) or event_time
+        if position_at is not None:
+            update["positionAt"] = position_at
+    for key, field in (
+        ("upstreamSource", "source"),
+        ("license", "license"),
+        ("attribution", "attribution"),
+    ):
+        field_value = value.get(field)
+        if isinstance(field_value, str) and field_value.strip():
+            update[key] = field_value.strip()
     return update
+
+
+def _timestamp_ms(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        if not math.isfinite(value):
+            return None
+        if value > 1_000_000_000_000:
+            return int(value)
+        return int(value * 1000)
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return int(parsed.timestamp() * 1000)
 
 
 def _target_update(message: dict[str, Any], source: str) -> dict[str, Any] | None:
@@ -100,6 +145,13 @@ def _target_update(message: dict[str, Any], source: str) -> dict[str, Any] | Non
     heading = _finite_number(message.get("heading", message.get("TrueHeading")))
     status = _finite_number(message.get("status", message.get("NavigationalStatus")))
     name = message.get("shipname") or message.get("ShipName") or message.get("Name")
+    if not name:
+        for report_key in ("ReportA", "ReportB"):
+            report = message.get(report_key)
+            if isinstance(report, dict):
+                name = report.get("Name") or report.get("ShipName")
+                if name:
+                    break
     if isinstance(name, str):
         name = name.strip().rstrip("@").strip() or None
     else:
