@@ -203,6 +203,7 @@ const App: React.FC = () => {
       gribApi={grib}
       routingPolar={routingPolar}
       hideRoutingTool={hideRoutingTool}
+      hidePositionTimeLabels={activeMode === 'overview' || activeMode === 'prep'}
       mapBaseStyle={mapBaseStyle}
       onMapBaseStyleChange={changeMapBaseStyle}
     />

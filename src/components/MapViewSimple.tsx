@@ -63,6 +63,8 @@ interface MapViewSimpleProps {
   /** #172 : masque l'outil routing de la carte (bouton + panneau) quand
    *  tout le routing vit dans le cartouche (vues OVERVIEW/ROUTING). */
   hideRoutingTool?: boolean;
+  /** #245 : OVERVIEW/ROUTING affichent POSITION/TIME dans le bandeau. */
+  hidePositionTimeLabels?: boolean;
   /** #228 : fond de carte piloté depuis l'onglet CONFIG (App). */
   mapBaseStyle?: MapBaseStyle;
   onMapBaseStyleChange?: (style: MapBaseStyle) => void;
@@ -108,6 +110,7 @@ type GPSStatus = {
 const MapViewSimple: React.FC<MapViewSimpleProps> = ({
   data,
   hideRoutingTool = false,
+  hidePositionTimeLabels = false,
   mapBaseStyle: controlledMapBaseStyle,
   onMapBaseStyleChange,
   onWindGridRequest,
@@ -741,8 +744,16 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
       >
         {!leafletError && leafletLoaded && data.position && (
           <>
-            <MapPositionReadout position={data.position} gpsTime={data.gpsTime} part="time" recording={recordingElapsed} />
-            <MapPositionReadout position={data.position} gpsTime={data.gpsTime} part="position" />
+            <MapPositionReadout
+              position={data.position}
+              gpsTime={data.gpsTime}
+              part="time"
+              recording={recordingElapsed}
+              hideGpsTime={hidePositionTimeLabels}
+            />
+            {!hidePositionTimeLabels && (
+              <MapPositionReadout position={data.position} gpsTime={data.gpsTime} part="position" />
+            )}
           </>
         )}
         {showWindLayer && data.windForecastStatus.gridError && (

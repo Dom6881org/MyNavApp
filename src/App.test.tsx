@@ -51,7 +51,11 @@ vi.mock('./hooks', () => ({
   useGrib: () => ({ status: { fresh: true }, isDownloading: false, download: vi.fn() })
 }));
 
-vi.mock('./components/MapView', () => ({ default: () => <div data-testid="map-view" /> }));
+vi.mock('./components/MapView', () => ({
+  default: ({ hidePositionTimeLabels = false }: { hidePositionTimeLabels?: boolean }) => (
+    <div data-testid="map-view" data-hide-position-time-labels={String(hidePositionTimeLabels)} />
+  )
+}));
 vi.mock('./components', () => ({
   InstrumentPanel: () => <div />,
   MotionPanel: () => <div />,
@@ -60,6 +64,7 @@ vi.mock('./components', () => ({
     <div>
       <button onClick={() => onModeChange?.('overview')}>OVERVIEW</button>
       <button onClick={() => onModeChange?.('helm')}>HELM</button>
+      <button onClick={() => onModeChange?.('prep')}>ROUTING</button>
     </div>
   )
 }));
@@ -77,11 +82,16 @@ describe('App #227', () => {
   it('la carte reste montée quand on change de vue', () => {
     render(<App />);
     expect(screen.getByTestId('map-view')).toBeInTheDocument();
+    expect(screen.getByTestId('map-view')).toHaveAttribute('data-hide-position-time-labels', 'true');
     fireEvent.click(screen.getByText('HELM'));
     expect(screen.getByTestId('map-view')).toBeInTheDocument();
     expect(document.querySelector('.ui-stage-map')).toHaveStyle({ display: 'none' });
+    expect(screen.getByTestId('map-view')).toHaveAttribute('data-hide-position-time-labels', 'false');
     fireEvent.click(screen.getByText('OVERVIEW'));
     expect(screen.getByTestId('map-view')).toBeInTheDocument();
     expect(document.querySelector('.ui-stage-map')).not.toHaveStyle({ display: 'none' });
+    expect(screen.getByTestId('map-view')).toHaveAttribute('data-hide-position-time-labels', 'true');
+    fireEvent.click(screen.getByText('ROUTING'));
+    expect(screen.getByTestId('map-view')).toHaveAttribute('data-hide-position-time-labels', 'true');
   });
 });
