@@ -252,15 +252,15 @@ const App: React.FC = () => {
             )}
             {/* OVERVIEW / ROUTING : la carte occupe tout l'espace libre
                 (bande d'état déplacée en haut du shell — voir plus haut) */}
-            {(showMap && (activeMode === 'overview' || activeMode === 'prep')) && (
-              <div className="ui-stage-map">
-                {/* Carte + cartouche : la carte occupe tout l'espace libre (#174) */}
-                <div className="ui-stage-map-body">
+            <div className="ui-stage-map" style={showMap ? undefined : { display: 'none' }}>
+              {/* Carte + cartouche : la carte reste montée entre les vues (#227),
+                  masquée en HELM/COASTAL pour préserver la trace en cours. */}
+              <div className="ui-stage-map-body">
                 <div className="map-container">
                   {profiledMapView}
                 </div>
                 {/* ROUTING : tout le routing dans le cartouche (#172) */}
-                {activeMode === 'prep' && (
+                {showMap && activeMode === 'prep' && (
                   <aside className="routing-cartouche">
                     <RoutingPanel
                       routing={routing}
@@ -275,9 +275,8 @@ const App: React.FC = () => {
                     <MotionPanel />
                   </aside>
                 )}
-                </div>
               </div>
-            )}
+            </div>
           </div>
         )}
       </main>
