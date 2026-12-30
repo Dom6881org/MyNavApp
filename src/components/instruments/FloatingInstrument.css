@@ -1,5 +1,7 @@
-/* Fenêtre flottante OVERVIEW (#233). Les couleurs restent sur les variables
-   de thème pour dark/light/night ; la carte reste le conteneur de positionnement. */
+/* Fenêtre flottante OVERVIEW/ROUTING (#249). Les couleurs restent sur les
+   variables de thème pour dark/light/night ; la carte reste le conteneur de
+   positionnement. Les cadrans HELM sont réutilisés dans des variantes
+   compactes, sans dupliquer leur géométrie. */
 .ui-stage-map .map-container {
   position: relative;
 }
@@ -8,7 +10,7 @@
   position: absolute;
   z-index: 1200;
   box-sizing: border-box;
-  width: 230px;
+  width: 240px;
   max-width: calc(100% - 16px);
   max-height: calc(100% - 16px);
   display: flex;
@@ -43,7 +45,8 @@
 
 .floating-instrument-drag-label {
   font-size: 0.68rem;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
 }
 
 .floating-instrument-minimize {
@@ -71,106 +74,201 @@
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.3rem;
   overflow: auto;
-  padding: 0.65rem 0.7rem 0.7rem;
+  padding: 0.5rem;
 }
 
-.floating-instrument-label {
-  color: var(--text-secondary);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+.floating-instrument-compact {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.floating-instrument-value {
+/* VITESSE : jauge HELM compactée, RESET conservé. */
+.floating-instrument-speed {
+  width: 280px;
+}
+
+.floating-instrument-speed .floating-instrument-body {
+  padding: 0.35rem;
+}
+
+.floating-instrument-speed .speed-gauge-moto {
+  flex: 0 0 auto;
+  width: 100%;
+  height: clamp(220px, 36vh, 300px);
+}
+
+/* COMPAS : course-up HELM, COG/HDG restent dans le cadran. */
+.floating-instrument-compass {
+  width: 220px;
+}
+
+.floating-instrument-compass-compact {
+  padding: 0.25rem;
+}
+
+/* VENT : cadran Raymarine + les quatre lectures TWS/AWS/TWA/AWA, comme
+   le central HELM mais dans une fenêtre plus petite. */
+.floating-instrument-wind {
+  width: 340px;
+}
+
+.floating-instrument-wind .floating-instrument-body {
+  padding: 0.45rem;
+}
+
+.floating-instrument-wind-compact {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.65rem;
+}
+
+.floating-wind-dial {
+  flex: 0 0 126px;
+  width: 126px;
+  height: 126px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.floating-wind-dial .wind-dial {
+  width: 126px;
+  height: 126px;
   max-width: 100%;
-  color: var(--text-primary);
-  font-size: 1.35rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
 }
 
-.floating-instrument-detail {
-  color: var(--text-secondary);
-  font-size: 0.68rem;
-  line-height: 1.35;
+.floating-wind-readouts {
+  flex: 1 1 140px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 0.75rem;
 }
 
-.floating-instrument-value-real,
-.floating-instrument-value-fallback {
-  color: var(--warning-color);
+.floating-wind-readouts .helm-readout {
+  align-items: flex-start;
 }
 
-.floating-instrument-value-apparent {
-  color: var(--accent-color);
+.floating-wind-readouts .helm-readout strong {
+  font-size: 1.05rem;
+  white-space: nowrap;
 }
 
-.floating-instrument-value-unavailable {
-  color: var(--text-secondary);
+/* PROFONDEUR : colonne HELM/COASTAL compacte, 0 m en bas et alerte conservés. */
+.floating-instrument-depth {
+  width: 220px;
 }
 
-.floating-instrument-value-danger {
-  color: var(--danger-color);
+.floating-instrument-depth .floating-instrument-body {
+  padding: 0.35rem 0.45rem 0.45rem;
 }
 
-.theme-light .floating-instrument-value-real,
-.theme-light .floating-instrument-value-fallback {
-  color: #b26a00;
+.floating-instrument-depth .depth-instrument {
+  align-items: stretch;
+  justify-content: flex-start;
+  overflow: visible;
+  container-type: normal;
 }
 
-.theme-light .floating-instrument-value-danger {
-  color: #a02020;
+.floating-instrument-depth .coastal-depth-value {
+  padding: 0.1rem 0;
 }
 
-.theme-night .floating-instrument-value-real,
-.theme-night .floating-instrument-value-fallback {
-  color: #e0a020;
+.floating-instrument-depth .coastal-depth-value strong {
+  font-size: 1.6rem;
 }
 
-.theme-night .floating-instrument-value-danger {
-  color: #e06565;
+.floating-instrument-depth .coastal-depth-stage {
+  flex: 0 0 auto;
+  height: clamp(140px, 24vh, 190px);
+  padding: 0 0.25rem;
 }
 
-/* Sélecteur du bandeau : compact, sans changer les tuiles existantes. */
-.instrument-band-floating-select {
+.floating-instrument-depth .coastal-depth-foot {
+  gap: 0.5rem;
+  padding: 0.25rem 0 0;
+}
+
+.floating-instrument-depth .coastal-depth-foot .helm-readout strong {
+  font-size: 0.85rem;
+}
+
+.floating-instrument-depth .coastal-depth-alert {
+  margin: 0.2rem;
+  padding: 0.25rem;
+  font-size: 0.65rem;
+}
+
+/* Icônes de sélection dans les tuiles du bandeau (#249). */
+.instrument-band-grid .overview-tile {
+  position: relative;
+}
+
+.instrument-band-floating-actions {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  z-index: 1;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.instrument-band-floating-button {
+  width: 24px;
+  height: 24px;
+  padding: 3px;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  color: var(--text-secondary);
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.instrument-band-floating-select select {
-  max-width: 9rem;
-  padding: 0.2rem 0.3rem;
+  justify-content: center;
   border: 1px solid var(--border-color);
-  border-radius: 4px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: 0.62rem;
+  border-radius: 5px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  cursor: pointer;
 }
 
-.instrument-band-floating-select select:focus-visible {
+.instrument-band-floating-button:hover,
+.instrument-band-floating-button:focus-visible {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
   outline: 2px solid var(--accent-color);
   outline-offset: 1px;
 }
 
-.control-section-floating .unit-group select {
-  min-width: 12rem;
+.instrument-band-floating-button.active {
+  border-color: var(--accent-color);
+  background: var(--bg-primary);
+  color: var(--accent-color);
 }
 
 @media (max-width: 900px) {
-  .instrument-band-header {
-    flex-wrap: wrap;
+  .floating-instrument-speed {
+    width: 240px;
   }
 
-  .floating-instrument {
-    width: 210px;
+  .floating-instrument-wind {
+    width: 300px;
+  }
+
+  .floating-instrument-wind-compact {
+    gap: 0.4rem;
+  }
+
+  .floating-wind-dial,
+  .floating-wind-dial .wind-dial {
+    flex-basis: 110px;
+    width: 110px;
+    height: 110px;
+  }
+
+  .floating-instrument-compass,
+  .floating-instrument-depth {
+    width: 200px;
   }
 }

@@ -73,8 +73,8 @@ const App: React.FC = () => {
     }
   };
 
-  // #233 : un seul instrument flottant OVERVIEW, choisi dans le bandeau ou
-  // CONFIG. La sélection est conservée quand on passe par CONFIG.
+  // #249 : un seul instrument flottant, choisi depuis les icônes du bandeau.
+  // La même sélection est partagée entre OVERVIEW et ROUTING.
   const [floatingInstrument, setFloatingInstrument] = React.useState<FloatingInstrumentType | null>(null);
 
   // Routage (issue #15) : saisie départ/arrivée, panneau outil de la carte.
@@ -258,7 +258,7 @@ const App: React.FC = () => {
               <div className="overview-strip">
                 <InstrumentBand
                   data={navigationData}
-                  view={activeMode === 'coastal' ? 'coastal' : 'overview'}
+                  view={activeMode === 'coastal' ? 'coastal' : activeMode === 'prep' ? 'routing' : 'overview'}
                   floatingInstrument={floatingInstrument}
                   onFloatingInstrumentChange={setFloatingInstrument}
                 />
@@ -300,8 +300,6 @@ const App: React.FC = () => {
                   routingPolars={routingPolar.polars}
                   routingPolarId={routingPolar.polarId}
                   onRoutingPolarChange={routingPolar.setPolarId}
-                  floatingInstrument={floatingInstrument}
-                  onFloatingInstrumentChange={setFloatingInstrument}
                 />
               </div>
             )}
@@ -313,13 +311,16 @@ const App: React.FC = () => {
               <div className="ui-stage-map-body">
                 <div className="map-container">
                   {profiledMapView}
-                  {/* #233 : la fenêtre vit dans le conteneur de carte, bornée
-                      par FloatingInstrument lors du glisser. */}
-                  {activeMode === 'overview' && floatingInstrument !== null && (
+                  {/* #249 : la fenêtre vit dans le conteneur de carte, bornée
+                      par FloatingInstrument lors du glisser. La sélection est
+                      partagée entre OVERVIEW et ROUTING. */}
+                  {(activeMode === 'overview' || activeMode === 'prep') && floatingInstrument !== null && (
                     <FloatingInstrument
                       data={navigationData}
                       type={floatingInstrument}
+                      view={activeMode === 'prep' ? 'routing' : 'overview'}
                       onMinimize={() => setFloatingInstrument(null)}
+                      onResetMaxSpeed={resetMaxSpeed}
                     />
                   )}
                 </div>

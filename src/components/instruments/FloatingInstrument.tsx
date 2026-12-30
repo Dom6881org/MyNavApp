@@ -1,25 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { NavigationData } from '../../types';
-import { useWindStrip } from '../../hooks/useWindStrip';
-import { WIND_STRIP_MODE_LABELS } from '../../utils/windStrip';
+import { formatRelativeAngle } from '../../utils/instrumentPrimitives';
 import {
   clampFloatingPosition,
   type FloatingInstrumentType,
   type FloatingPosition
 } from '../../utils/floatingInstrument';
+import SpeedGauge from './SpeedGauge';
+import WindDial from './WindDial';
+import CompassDial from './CompassDial';
+import DepthInstrument from './DepthInstrument';
 import './FloatingInstrument.css';
 
 interface FloatingInstrumentProps {
   data: NavigationData;
   type: FloatingInstrumentType;
+  view?: 'overview' | 'routing';
   onMinimize: () => void;
-}
-
-interface FloatingContent {
-  label: string;
-  value: string;
-  detail: string;
-  tone?: 'real' | 'apparent' | 'unavailable' | 'fallback' | 'danger';
+  onResetMaxSpeed?: () => void;
 }
 
 interface DragState {
@@ -28,17 +26,28 @@ interface DragState {
   offsetY: number;
 }
 
-/** Fenêtre compacte et déplaçable au-dessus de la carte OVERVIEW (#233).
- *
- * Les valeurs sont lues dans les mêmes sources que le bandeau. En particulier
- * le vent utilise le hook partagé : changer RÉEL/MÉTÉO/APPARENT dans le
- * bandeau met immédiatement la fenêtre à jour. La minimisation remonte au
- * parent, qui retire la sélection et laisse l'instrument dans le bandeau. */
-const FloatingInstrument: React.FC<FloatingInstrumentProps> = ({ data, type, onMinimize }) => {
+const TITLES: Record<FloatingInstrumentType, string> = {
+  speed: 'SPEED',
+  wind: 'WIND',
+  compass: 'COMPASS',
+  depth: 'DEPTH'
+};
+
+/** Fenêtre compacte et déplaçable au-dessus de la carte OVERVIEW/ROUTING
+ * (#249). Les instruments reprennent les composants HELM, en version plus
+ * petite, sans dupliquer leur géométrie. La sélection est partagée entre les
+ * deux vues ; la minimisation retire la fenêtre et laisse l'instrument dans
+ * le bandeau. */
+const FloatingInstrument: React.FC<FloatingInstrumentProps> = ({
+  data,
+  type,
+  view = 'overview',
+  onMinimize,
+  onResetMaxSpeed
+}) => {
   const cardRef = useRef<HTMLElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const [position, setPosition] = useState<FloatingPosition | null>(null);
-  const wind = useWindStrip(data);
 
   useEffect(() => {
     const onPointerMove = (event: PointerEvent) => {
@@ -91,54 +100,90 @@ const FloatingInstrument: React.FC<FloatingInstrumentProps> = ({ data, type, onM
     });
   };
 
-  const content = (): FloatingContent => {
-    if (type === 'wind') {
-      const tone = !wind.reading.available
-        ? 'unavailable'
-        : wind.showFallback
-          ? 'fallback'
-          : wind.mode === 'real'
-            ? 'real'
-            : wind.mode === 'apparent'
-              ? 'apparent'
-              : undefined;
-      return {
-        label: `WIND · ${WIND_STRIP_MODE_LABELS[wind.mode]}`,
-        value: wind.reading.value,
-        detail: wind.reading.detail,
-        tone
-      };
-    }
+  const cog = data.compass?.cog ?? null;
+  const hdg = data.compass?.heading ?? null;
+  const sog = data.speed?.sog ?? null;
+  const stw = data.speed?.stw ?? null;
+  const maxSpeed = data.speed?.maxSpeed ?? null;
+  const twd = data.wind?.direction ?? null;
+  const tws = data.trueWind?.speedKnots ?? null;
+  const twa = data.trueWind?.angleDegrees ?? null;
+  const aws = data.apparentWind?.speedKnots ?? null;
+  const awa = data.apparentWind?.angleDegrees ?? null;
+  const depth = data.depth?.depth ?? null;
+  const waterTemp = data.depth?.temperature ?? null;
+  const alarmDepth = data.depth?.alarmDepth ?? null;
+  const sensorAlarm = data.depth?.alarm ?? false;
+
+  const fmt = (value: number | null, digits: number, unit: string) =>
+    value === null ? '--' : `${value.toFixed(digits)} ${unit}`;
+
+  const renderCompact = () => {
     if (type === 'speed') {
-      const sog = data.speed?.sog ?? null;
-      const cog = data.compass?.cog ?? null;
-      return {
-        label: 'SPEED · SOG',
-        value: sog === null ? '--' : `${sog.toFixed(1)} kn`,
-        detail: cog === null ? 'SOG · bandeau' : `SOG · COG ${Math.round(cog)}°`
-      };
+      return (
+        <div className="floating-instrument-compact floating-instrument-speed-compact">
+          <SpeedGauge
+            sog={sog}
+            stw={stw}
+            maxSpeed={maxSpeed}
+            onResetMaxSpeed={onResetMaxSpeed}
+          />
+        </div>
+      );
+    }
+    if (type === 'wind') {
+      return (
+        <div className="floating-instrument-compact floating-instrument-wind-compact">
+          <div className="floating-wind-dial">
+            <WindDial
+              twdDeg={twd}
+              twsKts={tws}
+              awaDeg={awa}
+              twaDeg={twa}
+              size={126}
+            />
+          </div>
+          <div className="floating-wind-readouts" data-testid="floating-wind-readouts">
+            <span className="helm-readout">
+              <span className="helm-readout-lbl">TWS</span>
+              <strong className="wind-true">{fmt(tws, 0, 'kt')}</strong>
+            </span>
+            <span className="helm-readout">
+              <span className="helm-readout-lbl">AWS</span>
+              <strong className="wind-apparent">{fmt(aws, 0, 'kt')}</strong>
+            </span>
+            <span className="helm-readout">
+              <span className="helm-readout-lbl">TWA</span>
+              <strong className="wind-true">{formatRelativeAngle(twa)}</strong>
+            </span>
+            <span className="helm-readout">
+              <span className="helm-readout-lbl">AWA</span>
+              <strong className="wind-apparent">{formatRelativeAngle(awa)}</strong>
+            </span>
+          </div>
+        </div>
+      );
     }
     if (type === 'compass') {
-      const cog = data.compass?.cog ?? null;
-      const heading = data.compass?.heading ?? null;
-      return {
-        label: 'COMPASS',
-        value: cog === null ? '--' : `COG ${Math.round(cog)}°`,
-        detail: heading === null ? 'HDG --' : `HDG ${Math.round(heading)}°`
-      };
+      return (
+        <div className="floating-instrument-compact floating-instrument-compass-compact">
+          <CompassDial cog={cog} heading={hdg} size={180} />
+        </div>
+      );
     }
-    const depth = data.depth;
-    return {
-      label: 'DEPTH',
-      value: depth ? `${depth.depth.toFixed(1)} m` : '--',
-      detail: depth
-        ? `${depth.alarm ? 'ALARME · ' : ''}TEMP ${depth.temperature.toFixed(0)} °C`
-        : 'profondeur indisponible',
-      tone: depth?.alarm ? 'danger' : undefined
-    };
+    return (
+      <div className="floating-instrument-compact floating-instrument-depth-compact">
+        <DepthInstrument
+          depth={depth}
+          temperature={waterTemp}
+          alarmDepth={alarmDepth}
+          sensorAlarm={sensorAlarm}
+          testIdPrefix="floating-depth"
+        />
+      </div>
+    );
   };
 
-  const current = content();
   const style: React.CSSProperties = position
     ? { left: position.x, top: position.y, right: 'auto' }
     : { right: 16, top: 16 };
@@ -146,12 +191,12 @@ const FloatingInstrument: React.FC<FloatingInstrumentProps> = ({ data, type, onM
   return (
     <section
       ref={cardRef}
-      className="floating-instrument"
+      className={`floating-instrument floating-instrument-${type}`}
       style={style}
       data-testid="floating-instrument"
       data-instrument={type}
       role="region"
-      aria-label="Instrument flottant OVERVIEW"
+      aria-label={`Instrument flottant ${view === 'routing' ? 'ROUTING' : 'OVERVIEW'} · ${TITLES[type]}`}
       onPointerDown={event => event.stopPropagation()}
     >
       <div
@@ -159,7 +204,7 @@ const FloatingInstrument: React.FC<FloatingInstrumentProps> = ({ data, type, onM
         data-testid="floating-drag-handle"
         onPointerDown={startDrag}
       >
-        <span className="floating-instrument-drag-label" aria-hidden="true">⠿ glisser</span>
+        <span className="floating-instrument-drag-label" aria-hidden="true">⠿ {TITLES[type]}</span>
         <button
           type="button"
           className="floating-instrument-minimize"
@@ -173,11 +218,7 @@ const FloatingInstrument: React.FC<FloatingInstrumentProps> = ({ data, type, onM
         </button>
       </div>
       <div className="floating-instrument-body">
-        <span className="floating-instrument-label">{current.label}</span>
-        <strong className={`floating-instrument-value${current.tone ? ` floating-instrument-value-${current.tone}` : ''}`}>
-          {current.value}
-        </strong>
-        <small className="floating-instrument-detail">{current.detail}</small>
+        {renderCompact()}
       </div>
     </section>
   );

@@ -69,7 +69,16 @@ vi.mock('./components', () => ({
   )
 }));
 vi.mock('./components/instruments/BottomInstrumentsPanel', () => ({ default: () => <div /> }));
-vi.mock('./components/instruments/InstrumentBand', () => ({ default: () => <div /> }));
+vi.mock('./components/instruments/InstrumentBand', () => ({
+  default: ({ view, onFloatingInstrumentChange }: {
+    view?: string;
+    onFloatingInstrumentChange?: (type: 'wind' | null) => void;
+  }) => (
+    <div data-testid={`${view ?? 'overview'}-band-mock`}>
+      <button onClick={() => onFloatingInstrumentChange?.('wind')}>float wind</button>
+    </div>
+  )
+}));
 vi.mock('./components/instruments/HelmPanel', () => ({ default: () => <div /> }));
 vi.mock('./components/instruments/CoastalPanel', () => ({ default: () => <div /> }));
 
@@ -93,5 +102,19 @@ describe('App #227', () => {
     expect(screen.getByTestId('map-view')).toHaveAttribute('data-hide-position-time-labels', 'true');
     fireEvent.click(screen.getByText('ROUTING'));
     expect(screen.getByTestId('map-view')).toHaveAttribute('data-hide-position-time-labels', 'true');
+  });
+
+  it('partage la sélection flottante entre OVERVIEW et ROUTING (#249)', () => {
+    render(<App />);
+    fireEvent.click(screen.getByText('float wind'));
+    expect(screen.getByTestId('floating-instrument')).toHaveAttribute('data-instrument', 'wind');
+    expect(screen.getByRole('region', { name: /OVERVIEW/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByText('ROUTING'));
+    expect(screen.getByRole('region', { name: /ROUTING/ })).toBeTruthy();
+    expect(screen.getByTestId('floating-instrument')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('floating-minimize'));
+    expect(screen.queryByTestId('floating-instrument')).toBeNull();
   });
 });
