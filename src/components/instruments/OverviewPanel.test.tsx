@@ -19,7 +19,7 @@ const data = (overrides: Partial<NavigationData> = {}): NavigationData => ({
   ...overrides
 });
 
-const modeButton = (view: 'overview' | 'coastal', label: string) =>
+const modeButton = (view: 'overview' | 'coastal' | 'routing', label: string) =>
   within(screen.getByTestId(`${view}-wind-mode-switch`)).getByRole('button', { name: label });
 
 describe('OverviewPanel / InstrumentBand #220', () => {
@@ -104,9 +104,9 @@ describe('OverviewPanel / InstrumentBand #220', () => {
     expect(window.localStorage.getItem('mynav:wind-strip-mode')).toBe('apparent');
   });
 
-  it('choisit l’instrument flottant depuis le bandeau OVERVIEW (#233)', () => {
+  it('choisit l’instrument flottant depuis les icônes OVERVIEW et ROUTING (#249)', () => {
     const onFloatingInstrumentChange = vi.fn();
-    render(
+    const { rerender } = render(
       <InstrumentBand
         data={data()}
         view="overview"
@@ -114,9 +114,46 @@ describe('OverviewPanel / InstrumentBand #220', () => {
         onFloatingInstrumentChange={onFloatingInstrumentChange}
       />
     );
-    fireEvent.change(screen.getByTestId('overview-floating-select'), { target: { value: 'depth' } });
-    expect(onFloatingInstrumentChange).toHaveBeenCalledWith('depth');
-    fireEvent.change(screen.getByTestId('overview-floating-select'), { target: { value: '' } });
+    expect(screen.queryByTestId('overview-floating-select')).toBeNull();
+    expect(screen.getByTestId('overview-float-wind').getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByTestId('overview-float-speed'));
+    expect(onFloatingInstrumentChange).toHaveBeenLastCalledWith('speed');
+    fireEvent.click(screen.getByTestId('overview-float-wind'));
     expect(onFloatingInstrumentChange).toHaveBeenLastCalledWith(null);
+    fireEvent.click(screen.getByTestId('overview-float-compass'));
+    expect(onFloatingInstrumentChange).toHaveBeenLastCalledWith('compass');
+    fireEvent.click(screen.getByTestId('overview-float-depth'));
+    expect(onFloatingInstrumentChange).toHaveBeenLastCalledWith('depth');
+    expect(screen.queryByTestId('overview-float-time')).toBeNull();
+    expect(screen.queryByTestId('overview-float-position')).toBeNull();
+
+    rerender(
+      <InstrumentBand
+        data={data()}
+        view="routing"
+        floatingInstrument={null}
+        onFloatingInstrumentChange={onFloatingInstrumentChange}
+      />
+    );
+    expect(screen.queryByTestId('routing-floating-select')).toBeNull();
+    fireEvent.click(screen.getByTestId('routing-float-wind'));
+    expect(onFloatingInstrumentChange).toHaveBeenLastCalledWith('wind');
+  });
+
+  it('ne propose pas les icônes flottantes en COASTAL', () => {
+    render(
+      <InstrumentBand
+        data={data()}
+        view="coastal"
+        floatingInstrument="wind"
+        onFloatingInstrumentChange={vi.fn()}
+      />
+    );
+    expect(screen.queryByTestId('coastal-floating-select')).toBeNull();
+    expect(screen.queryByTestId('coastal-float-speed')).toBeNull();
+    expect(screen.queryByTestId('coastal-float-wind')).toBeNull();
+    expect(screen.queryByTestId('coastal-float-compass')).toBeNull();
+    expect(screen.queryByTestId('coastal-float-depth')).toBeNull();
   });
 });

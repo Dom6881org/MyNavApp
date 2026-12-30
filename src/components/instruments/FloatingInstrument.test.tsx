@@ -1,7 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FloatingInstrument from './FloatingInstrument';
-import InstrumentBand from './InstrumentBand';
 import type { NavigationData } from '../../types';
 
 const data = (overrides: Partial<NavigationData> = {}): NavigationData => ({
@@ -19,21 +18,63 @@ const data = (overrides: Partial<NavigationData> = {}): NavigationData => ({
   ...overrides
 });
 
-describe('FloatingInstrument #233', () => {
+describe('FloatingInstrument #249', () => {
   beforeEach(() => window.localStorage.clear());
 
-  it('reprend SOG, COG, HDG et la profondeur du bandeau', () => {
-    const { rerender } = render(<FloatingInstrument data={data()} type="speed" onMinimize={vi.fn()} />);
-    expect(screen.getByTestId('floating-instrument').textContent).toContain('5.0 kn');
-    expect(screen.getByTestId('floating-instrument').textContent).toContain('COG 137°');
+  it('reprend les quatre instruments HELM en version compacte', () => {
+    const onResetMaxSpeed = vi.fn();
+    const { rerender } = render(
+      <FloatingInstrument data={data()} type="speed" onMinimize={vi.fn()} onResetMaxSpeed={onResetMaxSpeed} />
+    );
+    expect(screen.getByTestId('speed-gauge')).toBeTruthy();
+    expect(screen.getByTestId('speed-gauge-sog-value').textContent).toContain('5.0');
+    expect(screen.getByTestId('speed-gauge-stw-value').textContent).toContain('--');
+    fireEvent.click(screen.getByTestId('speed-gauge-reset'));
+    expect(onResetMaxSpeed).toHaveBeenCalledTimes(1);
 
     rerender(<FloatingInstrument data={data()} type="compass" onMinimize={vi.fn()} />);
-    expect(screen.getByTestId('floating-instrument').textContent).toContain('COG 137°');
-    expect(screen.getByTestId('floating-instrument').textContent).toContain('HDG 132°');
+    expect(screen.getByText('COG : 137')).toBeTruthy();
+    expect(screen.getByText('HDG : 132°')).toBeTruthy();
 
     rerender(<FloatingInstrument data={data()} type="depth" onMinimize={vi.fn()} />);
-    expect(screen.getByTestId('floating-instrument').textContent).toContain('24.6 m');
-    expect(screen.getByTestId('floating-instrument').textContent).toContain('TEMP 17 °C');
+    expect(screen.getByTestId('floating-depth-value').textContent).toContain('24.6');
+    expect(screen.getByTestId('floating-depth-foot').textContent).toContain('17.0°');
+
+    rerender(<FloatingInstrument data={data()} type="wind" onMinimize={vi.fn()} />);
+    expect(screen.getByTestId('wind-dial-tws').textContent).toContain('12 kt');
+    expect(screen.getByTestId('wind-dial-twa').textContent).toContain('60°');
+    const readouts = screen.getByTestId('floating-wind-readouts');
+    expect(readouts.textContent).toContain('TWS');
+    expect(readouts.textContent).toContain('AWS');
+    expect(readouts.textContent).toContain('TWA');
+    expect(readouts.textContent).toContain('AWA');
+    expect(readouts.textContent).toContain('15 kt');
+    expect(readouts.textContent).toContain('45°');
+  });
+
+  it('signale les données absentes sans les remplacer silencieusement', () => {
+    const empty = data({
+      speed: null,
+      compass: null,
+      wind: null,
+      trueWind: null,
+      apparentWind: null,
+      depth: null
+    });
+    const { rerender } = render(<FloatingInstrument data={empty} type="wind" onMinimize={vi.fn()} />);
+    expect(screen.getByTestId('wind-no-data').textContent).toContain('no wind data');
+    expect(screen.getByTestId('floating-wind-readouts').textContent).toContain('--');
+
+    rerender(<FloatingInstrument data={empty} type="speed" onMinimize={vi.fn()} />);
+    expect(screen.getByTestId('speed-gauge-sog-value').textContent).toContain('--');
+
+    rerender(<FloatingInstrument data={empty} type="compass" onMinimize={vi.fn()} />);
+    expect(screen.getByText('COG : --')).toBeTruthy();
+    expect(screen.getByText('HDG : --')).toBeTruthy();
+
+    rerender(<FloatingInstrument data={empty} type="depth" onMinimize={vi.fn()} />);
+    expect(screen.getByTestId('floating-depth-unavailable').textContent).toContain('profondeur');
+    expect(screen.getByTestId('floating-depth-unavailable').textContent).toContain('indisponible');
   });
 
   it('minimise vers le bandeau sans supprimer les données', () => {
@@ -41,32 +82,11 @@ describe('FloatingInstrument #233', () => {
     render(<FloatingInstrument data={data()} type="depth" onMinimize={onMinimize} />);
     fireEvent.click(screen.getByTestId('floating-minimize'));
     expect(onMinimize).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('floating-instrument').textContent).toContain('24.6 m');
+    expect(screen.getByTestId('floating-depth-value').textContent).toContain('24.6');
   });
 
-  it('synchronise le vent avec le switch du bandeau', () => {
-    render(
-      <>
-        <InstrumentBand data={data()} view="overview" />
-        <FloatingInstrument data={data()} type="wind" onMinimize={vi.fn()} />
-      </>
-    );
-    const floating = screen.getByTestId('floating-instrument');
-    expect(floating.textContent).toContain('WIND · RÉEL');
-    expect(floating.textContent).toContain('12 kt · 60°');
-    expect(floating.textContent).toContain('TWD 261°');
-
-    fireEvent.click(
-      within(screen.getByTestId('overview-wind-mode-switch')).getByRole('button', { name: 'APPARENT' })
-    );
-    expect(floating.textContent).toContain('WIND · APPARENT');
-    expect(floating.textContent).toContain('15 kt · 45°');
-    expect(floating.textContent).toContain('AWS · AWA');
-  });
-
-  it('signale une donnée absente sans la remplacer silencieusement', () => {
-    render(<FloatingInstrument data={data({ trueWind: null, wind: null, apparentWind: null })} type="wind" onMinimize={vi.fn()} />);
-    expect(screen.getByTestId('floating-instrument').textContent).toContain('--');
-    expect(screen.getByTestId('floating-instrument').textContent).toContain('vent réel indisponible');
+  it('identifie la fenêtre comme appartenant à ROUTING', () => {
+    render(<FloatingInstrument data={data()} type="compass" view="routing" onMinimize={vi.fn()} />);
+    expect(screen.getByRole('region', { name: /ROUTING/ })).toBeTruthy();
   });
 });
