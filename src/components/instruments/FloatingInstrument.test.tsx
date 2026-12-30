@@ -18,7 +18,7 @@ const data = (overrides: Partial<NavigationData> = {}): NavigationData => ({
   ...overrides
 });
 
-describe('FloatingInstrument #249', () => {
+describe('FloatingInstrument #251', () => {
   beforeEach(() => window.localStorage.clear());
 
   it('reprend les quatre instruments HELM en version compacte', () => {
@@ -88,5 +88,45 @@ describe('FloatingInstrument #249', () => {
   it('identifie la fenêtre comme appartenant à ROUTING', () => {
     render(<FloatingInstrument data={data()} type="compass" view="routing" onMinimize={vi.fn()} />);
     expect(screen.getByRole('region', { name: /ROUTING/ })).toBeTruthy();
+  });
+
+  it('attribue une position initiale stable à chaque instrument (#251)', () => {
+    const { rerender } = render(<FloatingInstrument data={data()} type="speed" onMinimize={vi.fn()} />);
+    expect(screen.getByTestId('floating-instrument')).toHaveClass('floating-instrument-slot-0');
+
+    rerender(<FloatingInstrument data={data()} type="wind" onMinimize={vi.fn()} />);
+    expect(screen.getByTestId('floating-instrument')).toHaveClass('floating-instrument-slot-1');
+
+    rerender(<FloatingInstrument data={data()} type="compass" onMinimize={vi.fn()} />);
+    expect(screen.getByTestId('floating-instrument')).toHaveClass('floating-instrument-slot-2');
+
+    rerender(<FloatingInstrument data={data()} type="depth" onMinimize={vi.fn()} />);
+    expect(screen.getByTestId('floating-instrument')).toHaveClass('floating-instrument-slot-3');
+  });
+
+  it('reprend la dernière position fournie à la réouverture (#251)', () => {
+    const onPositionChange = vi.fn();
+    const { unmount } = render(
+      <FloatingInstrument
+        data={data()}
+        type="wind"
+        onMinimize={vi.fn()}
+        initialPosition={{ x: 120, y: 80 }}
+        onPositionChange={onPositionChange}
+      />
+    );
+    expect(screen.getByTestId('floating-instrument')).toHaveStyle({ left: '120px', top: '80px', right: 'auto' });
+
+    unmount();
+    render(
+      <FloatingInstrument
+        data={data()}
+        type="wind"
+        onMinimize={vi.fn()}
+        initialPosition={{ x: 120, y: 80 }}
+        onPositionChange={onPositionChange}
+      />
+    );
+    expect(screen.getByTestId('floating-instrument')).toHaveStyle({ left: '120px', top: '80px', right: 'auto' });
   });
 });

@@ -1,4 +1,4 @@
-/** Instruments proposés dans la fenêtre flottante OVERVIEW/ROUTING (#249). */
+/** Instruments proposés dans les fenêtres flottantes OVERVIEW/ROUTING (#251). */
 export const FLOATING_INSTRUMENT_TYPES = ['speed', 'wind', 'compass', 'depth'] as const;
 export type FloatingInstrumentType = (typeof FLOATING_INSTRUMENT_TYPES)[number];
 
