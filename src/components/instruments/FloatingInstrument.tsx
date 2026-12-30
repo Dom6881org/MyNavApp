@@ -129,12 +129,15 @@ const FloatingInstrument: React.FC<FloatingInstrumentProps> = ({
     const clampToContainer = () => {
       const card = cardRef.current;
       const container = card?.parentElement;
-      const current = positionRef.current;
-      if (!card || !container || !current) return;
+      if (!card || !container) return;
       const containerRect = container.getBoundingClientRect();
       const cardRect = card.getBoundingClientRect();
       // jsdom et les conteneurs masqués n'ont pas de géométrie exploitable.
       if (containerRect.width <= 0 || containerRect.height <= 0 || cardRect.width <= 0 || cardRect.height <= 0) return;
+      const current = positionRef.current ?? {
+        x: cardRect.left - containerRect.left,
+        y: cardRect.top - containerRect.top
+      };
       const clamped = clampFloatingPosition(
         current,
         { width: containerRect.width, height: containerRect.height },

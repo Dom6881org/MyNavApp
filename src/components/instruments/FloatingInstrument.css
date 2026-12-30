@@ -54,6 +54,35 @@
     right: 634px;
     top: 16px;
   }
+
+  /* ROUTING petit format : la carte est plus étroite à cause du cartouche.
+     Deux colonnes 2×2 évitent qu'une rangée de quatre fenêtres déborde. */
+  .map-container-routing .floating-instrument-slot-0,
+  .map-container-routing .floating-instrument-slot-1,
+  .map-container-routing .floating-instrument-slot-2,
+  .map-container-routing .floating-instrument-slot-3 {
+    right: auto;
+  }
+
+  .map-container-routing .floating-instrument-slot-0 {
+    left: 8px;
+    top: 0;
+  }
+
+  .map-container-routing .floating-instrument-slot-1 {
+    left: 206px;
+    top: 0;
+  }
+
+  .map-container-routing .floating-instrument-slot-2 {
+    left: 8px;
+    top: calc(100% - 190px);
+  }
+
+  .map-container-routing .floating-instrument-slot-3 {
+    left: 206px;
+    top: calc(100% - 190px);
+  }
 }
 
 .floating-instrument-header {

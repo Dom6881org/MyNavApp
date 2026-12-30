@@ -323,7 +323,7 @@ const App: React.FC = () => {
               {/* Carte + cartouche : la carte reste montée entre les vues (#227),
                   masquée en HELM/COASTAL pour préserver la trace en cours. */}
               <div className="ui-stage-map-body">
-                <div className="map-container">
+                <div className={`map-container${activeMode === 'prep' ? ' map-container-routing' : ''}`}>
                   {profiledMapView}
                   {/* #251 : chaque fenêtre vit dans le conteneur de carte,
                       bornée par FloatingInstrument lors du glisser. Les
