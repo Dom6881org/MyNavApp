@@ -110,10 +110,10 @@ describe('App #227', () => {
     fireEvent.click(screen.getByText('float wind'));
     fireEvent.click(screen.getByText('float speed'));
     expect(screen.getAllByTestId('floating-instrument')).toHaveLength(2);
-    expect(screen.getByRole('region', { name: /OVERVIEW/ })).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: /OVERVIEW/ })).toHaveLength(2);
 
     fireEvent.click(screen.getByText('ROUTING'));
-    expect(screen.getByRole('region', { name: /ROUTING/ })).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: /ROUTING/ })).toHaveLength(2);
     expect(screen.getAllByTestId('floating-instrument')).toHaveLength(2);
 
     fireEvent.click(screen.getAllByTestId('floating-minimize')[0]);
