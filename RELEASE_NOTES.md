@@ -1,3 +1,16 @@
+# MyNavApp v1.7.0 : approche finale bloquée signalée
+
+## Nouveautés
+- **Routage #255 (livrable 1/2)** : épinglage du moteur `v0.6.1` et exposition du champ `arrivalBlocked` dans le payload serveur et le contrat TypeScript. Il permet de distinguer une approche finale refusée par la terre ou la bathymétrie d'un horizon dépassé.
+
+## Technique
+- `server/routing.py` : transmission additive de `arrival_blocked` / `arrivalBlocked`, avec `false` par défaut pour la compatibilité.
+- Tests de contrat : route trouvée, horizon dépassé, transmission du signal et mock legacy.
+- `docs/archi.md` : pin moteur et nouveau champ documentés.
+
+## Limite
+- Le retry des arrivées snappées, l'arrivée partielle et leur avertissement front restent à faire ; #255 reste ouverte.
+
 # MyNavApp v1.6.0 : AIS Internet, cartes OVERVIEW/ROUTING et instruments flottants
 
 ## Nouveautés
