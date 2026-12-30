@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ControlPanel from './ControlPanel';
 import type { DashboardLayout } from '../types';
@@ -9,7 +9,7 @@ const layout: DashboardLayout = {
   units: { speed: 'knots', depth: 'meters', temperature: 'celsius' }
 };
 
-const renderPanel = (onFloatingInstrumentChange = vi.fn()) => {
+const renderPanel = () => {
   render(
     <ControlPanel
       layout={layout}
@@ -19,23 +19,14 @@ const renderPanel = (onFloatingInstrumentChange = vi.fn()) => {
       onToggleGPSConnection={vi.fn()}
       onThemeChange={vi.fn()}
       onUnitChange={vi.fn()}
-      floatingInstrument={null}
-      onFloatingInstrumentChange={onFloatingInstrumentChange}
     />
   );
-  return onFloatingInstrumentChange;
 };
 
-describe('ControlPanel #233', () => {
-  it('choisit l’instrument flottant depuis la configuration', () => {
-    const onFloatingInstrumentChange = renderPanel();
-    fireEvent.change(screen.getByTestId('config-floating-select'), { target: { value: 'compass' } });
-    expect(onFloatingInstrumentChange).toHaveBeenCalledWith('compass');
-  });
-
-  it('retire la fenêtre flottante avec Aucun', () => {
-    const onFloatingInstrumentChange = renderPanel();
-    fireEvent.change(screen.getByTestId('config-floating-select'), { target: { value: '' } });
-    expect(onFloatingInstrumentChange).toHaveBeenCalledWith(null);
+describe('ControlPanel #249', () => {
+  it('ne propose plus de sélection flottante dans la configuration', () => {
+    renderPanel();
+    expect(screen.queryByTestId('config-floating-select')).toBeNull();
+    expect(screen.queryByText(/instrument flottant/)).toBeNull();
   });
 });

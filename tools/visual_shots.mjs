@@ -18,19 +18,21 @@ const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:3001';
 const WAIT_MS = Number(process.env.WAIT_MS ?? 8000);
 const OUT = 'shots';
 
-const VIEWS = ['helm', 'helm-half', 'helm-numeric', 'helm-wind', 'helm-wind-small', 'helm-speed', 'helm-speed-small', 'helm-speed-numeric', 'helm-time', 'helm-depth', 'helm-depth-small', 'helm-position', 'coastal', 'coastal-numeric', 'coastal-anchor', 'coastal-quit', 'coastal-muted', 'coastal-small', 'overview', 'overview-small', 'overview-floating', 'overview-floating-small', 'prep', 'legacy'];
+const VIEWS = ['helm', 'helm-half', 'helm-numeric', 'helm-wind', 'helm-wind-small', 'helm-speed', 'helm-speed-small', 'helm-speed-numeric', 'helm-time', 'helm-depth', 'helm-depth-small', 'helm-position', 'coastal', 'coastal-numeric', 'coastal-anchor', 'coastal-quit', 'coastal-muted', 'coastal-small', 'overview', 'overview-small', 'overview-floating', 'overview-floating-small', 'overview-floating-speed', 'overview-floating-compass', 'overview-floating-depth', 'routing-floating', 'routing-floating-small', 'prep', 'legacy'];
 const THEMES = ['dark', 'light', 'night'];
 
 // Vues dérivées : capture d'un état interactif de la vue HELM.
 // 'helm-wind' = onglet VENT du central (reprise HELM #180, retour n°6 :
 // Dom valide la vue VENT sur captures, pas seulement le compas).
-// #233 : ouvre la fenêtre flottante WIND depuis le sélecteur du bandeau,
+// #249 : ouvre la fenêtre flottante depuis l'icône de la tuile du bandeau,
 // pour que les captures vérifient le rendu réellement positionné sur la carte.
-const openFloatingWind = async (page) => {
-  await page.getByTestId('overview-floating-select').selectOption('wind');
-  await page.waitForSelector('[data-testid="floating-instrument"]');
+const openFloatingInstrument = async (page, view, type) => {
+  await page.getByTestId(`${view}-float-${type}`).click();
+  await page.waitForSelector(`[data-testid="floating-instrument"][data-instrument="${type}"]`);
   await page.waitForTimeout(500);
 };
+
+const openFloatingWind = (page, view = 'overview') => openFloatingInstrument(page, view, 'wind');
 
 const DERIVED = {
   // #182 : plus d'onglets sous le central — la vue VENT s'obtient en
@@ -101,9 +103,15 @@ const DERIVED = {
   'helm-speed-small': { viewport: { width: 1100, height: 600 }, click: 'helm-compact-sog' },
   // #220 : bandeau OVERVIEW en fenêtre réduite (1100×600).
   'overview-small': { ui: 'overview', viewport: { width: 1100, height: 600 } },
-  // #233 : fenêtre flottante au-dessus de la carte, en grand et en 1100×600.
+  // #249 : instruments HELM compacts dans la fenêtre flottante, en OVERVIEW
+  // et ROUTING, en grand et en 1100×600.
   'overview-floating': { ui: 'overview', run: openFloatingWind },
   'overview-floating-small': { ui: 'overview', viewport: { width: 1100, height: 600 }, run: openFloatingWind },
+  'overview-floating-speed': { ui: 'overview', run: (page) => openFloatingInstrument(page, 'overview', 'speed') },
+  'overview-floating-compass': { ui: 'overview', run: (page) => openFloatingInstrument(page, 'overview', 'compass') },
+  'overview-floating-depth': { ui: 'overview', run: (page) => openFloatingInstrument(page, 'overview', 'depth') },
+  'routing-floating': { ui: 'prep', run: (page) => openFloatingInstrument(page, 'routing', 'wind') },
+  'routing-floating-small': { ui: 'prep', viewport: { width: 1100, height: 600 }, run: (page) => openFloatingInstrument(page, 'routing', 'wind') },
 
   // ===== Reset COASTAL (#186) : vues dérivées de la vue arrrivée au
   // mouillage — 3 colonnes VENT/PROFONDEUR/CARTE, 0 m en bas. =====

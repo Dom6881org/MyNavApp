@@ -5,19 +5,54 @@ import { useWindStrip } from '../../hooks/useWindStrip';
 import { WIND_STRIP_MODE_LABELS, WIND_STRIP_MODES } from '../../utils/windStrip';
 import {
   FLOATING_INSTRUMENT_LABELS,
-  FLOATING_INSTRUMENT_TYPES,
-  parseFloatingInstrumentType,
   type FloatingInstrumentType
 } from '../../utils/floatingInstrument';
 
+type InstrumentBandView = 'coastal' | 'overview' | 'routing';
+type FloatingBandView = Exclude<InstrumentBandView, 'coastal'>;
+
 interface InstrumentBandProps {
   data: NavigationData;
-  view?: 'coastal' | 'overview';
+  view?: InstrumentBandView;
   floatingInstrument?: FloatingInstrumentType | null;
   onFloatingInstrumentChange?: (type: FloatingInstrumentType | null) => void;
 }
 
-/** Bandeau d'instruments partagé par COASTAL et OVERVIEW (#220).
+/** Icône de la tuile : le clic ouvre la fenêtre, le clic sur l'icône active
+ * la minimise (#249). Le libellé accessible distingue les instruments d'une
+ * même tuile SOG · COG. */
+const FloatingButton: React.FC<{
+  view: FloatingBandView;
+  type: FloatingInstrumentType;
+  active: boolean;
+  onChange: (type: FloatingInstrumentType | null) => void;
+}> = ({ view, type, active, onChange }) => {
+  const label = FLOATING_INSTRUMENT_LABELS[type];
+  return (
+    <button
+      type="button"
+      className={`instrument-band-floating-button${active ? ' active' : ''}`}
+      data-testid={`${view}-float-${type}`}
+      aria-label={`${active ? 'Minimiser' : 'Afficher'} l’instrument flottant ${label.toLowerCase()}`}
+      aria-pressed={active}
+      title={`${label} · fenêtre flottante`}
+      onClick={() => onChange(active ? null : type)}
+    >
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+        <path
+          d="M7 15 L15 7 M10 7 H15 V12 M7 12 V15 H10 M17 9 L9 17"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
+  );
+};
+
+/** Bandeau d'instruments partagé par COASTAL, OVERVIEW et ROUTING (#220).
  *
  * Le mode utilisateur est persisté et synchronisé entre les instances. RÉEL
  * est le choix par défaut ; si ses données disparaissent, MÉTÉO est utilisé
@@ -30,33 +65,36 @@ const InstrumentBand: React.FC<InstrumentBandProps> = ({
   onFloatingInstrumentChange
 }) => {
   const { mode, showFallback, reading, changeMode } = useWindStrip(data);
-  const viewLabel = view === 'coastal' ? 'COASTAL' : 'OVERVIEW';
+  const viewLabel = view === 'coastal' ? 'COASTAL' : view === 'routing' ? 'ROUTING' : 'OVERVIEW';
+  const floatingView: FloatingBandView | null = view === 'coastal' ? null : view;
   const position = data.position;
   const sog = data.speed?.sog ?? null;
   const cog = data.compass?.cog ?? null;
   const depth = data.depth?.depth ?? null;
   const localTime = data.gpsTime?.localTime ?? null;
 
+  const floatingButton = (type: FloatingInstrumentType) =>
+    floatingView && onFloatingInstrumentChange ? (
+      <FloatingButton
+        key={type}
+        view={floatingView}
+        type={type}
+        active={floatingInstrument === type}
+        onChange={onFloatingInstrumentChange}
+      />
+    ) : null;
+
+  const floatingActions = (types: FloatingInstrumentType[]) =>
+    floatingView && onFloatingInstrumentChange ? (
+      <div className="instrument-band-floating-actions">
+        {types.map(type => floatingButton(type))}
+      </div>
+    ) : null;
+
   return (
     <section className="instrument-band" data-testid={`${view}-band`} aria-label={`${viewLabel} · bandeau`}>
       <div className="instrument-band-header">
         <strong>{viewLabel} · BANDEAU</strong>
-        {view === 'overview' && onFloatingInstrumentChange && (
-          <label className="instrument-band-floating-select">
-            <span>FLOTTANT</span>
-            <select
-              aria-label="Instrument flottant du bandeau"
-              data-testid={`${view}-floating-select`}
-              value={floatingInstrument ?? ''}
-              onChange={event => onFloatingInstrumentChange(parseFloatingInstrumentType(event.target.value))}
-            >
-              <option value="">Aucun</option>
-              {FLOATING_INSTRUMENT_TYPES.map(type => (
-                <option key={type} value={type}>{FLOATING_INSTRUMENT_LABELS[type]}</option>
-              ))}
-            </select>
-          </label>
-        )}
       </div>
       <div className="overview-panel instrument-band-grid" role="group" aria-label={viewLabel}>
         <div className="overview-tile" data-testid={`${view}-course`}>
@@ -66,6 +104,7 @@ const InstrumentBand: React.FC<InstrumentBandProps> = ({
               ? '--'
               : `${sog === null ? '--' : `${sog.toFixed(1)} kn`} · ${cog === null ? '--' : `${Math.round(cog)}°`}`}
           </strong>
+          {floatingActions(['speed', 'compass'])}
         </div>
 
         <div className={`overview-tile wind-strip-tile${showFallback ? ' fallback' : ''}`} data-testid={`${view}-wind`}>
@@ -92,11 +131,13 @@ const InstrumentBand: React.FC<InstrumentBandProps> = ({
             {reading.value}
           </strong>
           <small className="wind-strip-detail" data-testid={`${view}-wind-detail`}>{reading.detail}</small>
+          {floatingActions(['wind'])}
         </div>
 
         <div className="overview-tile" data-testid={`${view}-depth`}>
           <span className="overview-tile-label">DEPTH</span>
           <strong className="overview-tile-value">{depth === null ? '--' : `${depth.toFixed(1)} m`}</strong>
+          {floatingActions(['depth'])}
         </div>
         <div className="overview-tile" data-testid={`${view}-time`}>
           <span className="overview-tile-label">TIME</span>
