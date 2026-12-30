@@ -63,6 +63,7 @@ class TestComputeRoute(unittest.TestCase):
         self.assertGreater(len(result["coords"]), 0)
         self.assertIsNone(result["geojson"])
         self.assertGreater(result["min_dist_nm"], 0.0)
+        self.assertFalse(result["arrival_blocked"])
 
     def test_depart_a_terre_rapproche_de_leau(self):
         # Point côtier (près de Colera, Espagne) classé "terre" par le masque
@@ -271,6 +272,7 @@ class TestComputeRoutePayload(unittest.TestCase):
         result = compute_route_payload(self.payload(useBathy=False))
         self.assertTrue(result["found"])
         self.assertFalse(result["bathyActive"])
+        self.assertIs(result["arrivalBlocked"], False)
 
     def test_payload_min_depth_invalide(self):
         with self.assertRaises(RoutingError):

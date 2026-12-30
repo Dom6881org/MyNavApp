@@ -285,6 +285,8 @@ export interface RoutingRouteResult {
    * sans emprise connue (ex. constant) ou information indisponible.
    */
   startInGrib?: boolean | null;
+  /** #255 : true si le segment final vers l'arrivée a été refusé par la terre ou la bathymétrie. */
+  arrivalBlocked?: boolean;
   startAdjusted?: RoutingRouteAdjustment | null;
   finishAdjusted?: RoutingRouteAdjustment | null;
 }

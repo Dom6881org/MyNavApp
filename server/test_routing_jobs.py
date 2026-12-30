@@ -67,16 +67,17 @@ class RoutingJobTests(unittest.TestCase):
     def test_compute_payload_adds_diagnostics_only_when_requested(self):
         timings = {"sample_wind_s": 1.0, "explored_nodes": 12}
         route_result = {
-            "found": True,
+            "found": False,
             "coords": [],
             # Contrat compute_route complet (issue #18, motor_flags v0.5.0/B1 ;
-            # start_in_grib v0.6.0/#141) : le payload lit times_s/sog_kts,
-            # motor_flags et start_in_grib, le mock doit les fournir comme
-            # le moteur.
+            # start_in_grib v0.6.0/#141, arrival_blocked v0.6.1/#255) : le payload
+            # lit times_s/sog_kts, motor_flags, start_in_grib et arrival_blocked,
+            # le mock doit les fournir comme le moteur.
             "times_s": [],
             "sog_kts": [],
             "motor_flags": None,
             "start_in_grib": None,
+            "arrival_blocked": True,
             "eta_s": 120.0,
             "dt_s": 1800.0,
             "bin_deg": 0.03,
@@ -102,11 +103,15 @@ class RoutingJobTests(unittest.TestCase):
             self.assertEqual(result["timings"], timings)
             self.assertEqual(result["params"], {"dt_s": 1800.0, "bin_deg": 0.03})
             self.assertEqual(result["binDeg"], 0.03)
+            self.assertIs(result["arrivalBlocked"], True)
             self.assertEqual(compute_route.call_args.kwargs["phase_timings"], timings)
 
+            # Un mock antérieur sans la clé conserve la valeur par défaut false.
+            route_result.pop("arrival_blocked")
             legacy_result = routing.compute_route_payload(payload)
         self.assertNotIn("timings", legacy_result)
         self.assertNotIn("params", legacy_result)
+        self.assertIs(legacy_result["arrivalBlocked"], False)
 
     def test_exception_sets_failed_message(self):
         with patch("server.routing_jobs.compute_route_payload", fake_failure):

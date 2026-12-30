@@ -269,6 +269,7 @@ def compute_route(
                 "eta_s": 0.0,
                 "motor_flags": None,
                 "start_in_grib": None,
+                "arrival_blocked": False,
                 "min_dist_nm": float(
                     haversine_nm([start_position[0]], [start_position[1]], finish_position[0], finish_position[1])[0]
                 ),
@@ -322,6 +323,7 @@ def compute_route(
             # Départ hors zone GRIB (#141) : verdict du moteur (None si le
             # vent n'a pas d'emprise connue, ex. ConstantWind).
             "start_in_grib": getattr(result, "start_in_grib", None),
+            "arrival_blocked": getattr(result, "arrival_blocked", False),
             "bathy_active": bathy is not None,
             "geojson": None,
             "start_adjusted": start_adjusted,
@@ -348,6 +350,7 @@ def compute_route(
         # Départ hors zone GRIB (#141) : verdict du moteur (None si le
         # vent n'a pas d'emprise connue, ex. ConstantWind).
         "start_in_grib": getattr(result, "start_in_grib", None),
+        "arrival_blocked": getattr(result, "arrival_blocked", False),
         "bathy_active": bathy is not None,
         "geojson": to_geojson(result),
         "message": None,
@@ -549,6 +552,7 @@ def compute_route_payload(
         # nearest-clippe sans erreur (vent du bord de grille) ; le front
         # affiche un avertissement. None = vent sans emprise connue.
         "startInGrib": result.get("start_in_grib"),
+        "arrivalBlocked": bool(result.get("arrival_blocked", False)),
         "engineBelowKts": engine_below_kts,
         "dtS": result["dt_s"],
         "minDistNm": result["min_dist_nm"],

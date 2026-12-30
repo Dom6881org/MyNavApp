@@ -21,7 +21,9 @@
 # (mynav-routing PR #34, issue MyNavApp#133).
 # v0.6.0 (03/11) : depart hors zone GRIB signale — GRIBWindField.covers()
 # + RouteResult.start_in_grib (mynav-routing PR #35, issue MyNavApp#141).
-mynav-routing @ git+https://github.com/Dom6881org/mynav-routing.git@v0.6.0
+# v0.6.1 (30/12) : approche finale blocked signalee — RouteResult.arrival_blocked
+# (mynav-routing PR #37, issue MyNavApp#255).
+mynav-routing @ git+https://github.com/Dom6881org/mynav-routing.git@v0.6.1
 # GRIB (issues #16, #42) : lecture/ecriture via ecCodes.
 # Depuis ecCodes 2.43, la roue pip embarque la librairie native :
 # - Linux/macOS : via la dependance 'eccodeslib' (wheels binaires)
