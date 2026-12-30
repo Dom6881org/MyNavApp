@@ -14,18 +14,18 @@ type FloatingBandView = Exclude<InstrumentBandView, 'coastal'>;
 interface InstrumentBandProps {
   data: NavigationData;
   view?: InstrumentBandView;
-  floatingInstrument?: FloatingInstrumentType | null;
-  onFloatingInstrumentChange?: (type: FloatingInstrumentType | null) => void;
+  floatingInstruments?: FloatingInstrumentType[];
+  onFloatingInstrumentToggle?: (type: FloatingInstrumentType) => void;
 }
 
-/** Icône de la tuile : le clic ouvre la fenêtre, le clic sur l'icône active
- * la minimise (#249). Le libellé accessible distingue les instruments d'une
- * même tuile SOG · COG. */
+/** Icône de la tuile : le clic ouvre ou ferme la fenêtre sans affecter les
+ * autres instruments (#251). Le libellé accessible distingue les instruments
+ * d'une même tuile SOG · COG. */
 const FloatingButton: React.FC<{
   view: FloatingBandView;
   type: FloatingInstrumentType;
   active: boolean;
-  onChange: (type: FloatingInstrumentType | null) => void;
+  onChange: (type: FloatingInstrumentType) => void;
 }> = ({ view, type, active, onChange }) => {
   const label = FLOATING_INSTRUMENT_LABELS[type];
   return (
@@ -36,7 +36,7 @@ const FloatingButton: React.FC<{
       aria-label={`${active ? 'Minimiser' : 'Afficher'} l’instrument flottant ${label.toLowerCase()}`}
       aria-pressed={active}
       title={`${label} · fenêtre flottante`}
-      onClick={() => onChange(active ? null : type)}
+      onClick={() => onChange(type)}
     >
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
         <path
@@ -61,8 +61,8 @@ const FloatingButton: React.FC<{
 const InstrumentBand: React.FC<InstrumentBandProps> = ({
   data,
   view = 'overview',
-  floatingInstrument = null,
-  onFloatingInstrumentChange
+  floatingInstruments = [],
+  onFloatingInstrumentToggle
 }) => {
   const { mode, showFallback, reading, changeMode } = useWindStrip(data);
   const viewLabel = view === 'coastal' ? 'COASTAL' : view === 'routing' ? 'ROUTING' : 'OVERVIEW';
@@ -74,18 +74,18 @@ const InstrumentBand: React.FC<InstrumentBandProps> = ({
   const localTime = data.gpsTime?.localTime ?? null;
 
   const floatingButton = (type: FloatingInstrumentType) =>
-    floatingView && onFloatingInstrumentChange ? (
+    floatingView && onFloatingInstrumentToggle ? (
       <FloatingButton
         key={type}
         view={floatingView}
         type={type}
-        active={floatingInstrument === type}
-        onChange={onFloatingInstrumentChange}
+        active={floatingInstruments.includes(type)}
+        onChange={onFloatingInstrumentToggle}
       />
     ) : null;
 
   const floatingActions = (types: FloatingInstrumentType[]) =>
-    floatingView && onFloatingInstrumentChange ? (
+    floatingView && onFloatingInstrumentToggle ? (
       <div className="instrument-band-floating-actions">
         {types.map(type => floatingButton(type))}
       </div>
