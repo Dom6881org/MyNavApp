@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { NavigationData } from '../../types';
 import { formatRelativeAngle } from '../../utils/instrumentPrimitives';
 import {
@@ -18,6 +18,8 @@ interface FloatingInstrumentProps {
   view?: 'overview' | 'routing';
   onMinimize: () => void;
   onResetMaxSpeed?: () => void;
+  initialPosition?: FloatingPosition | null;
+  onPositionChange?: (position: FloatingPosition) => void;
 }
 
 interface DragState {
@@ -33,21 +35,42 @@ const TITLES: Record<FloatingInstrumentType, string> = {
   depth: 'DEPTH'
 };
 
-/** Fenêtre compacte et déplaçable au-dessus de la carte OVERVIEW/ROUTING
- * (#249). Les instruments reprennent les composants HELM, en version plus
- * petite, sans dupliquer leur géométrie. La sélection est partagée entre les
- * deux vues ; la minimisation retire la fenêtre et laisse l'instrument dans
- * le bandeau. */
+// #251 : positions initiales stables pour quatre fenêtres maximum, en grille 2×2.
+const SLOTS: Record<FloatingInstrumentType, number> = {
+  speed: 0,
+  wind: 1,
+  compass: 2,
+  depth: 3
+};
+
+/** Fenêtre compacte et déplaçable au-dessus de la carte OVERVIEW/ROUTING.
+ * #251 : plusieurs fenêtres peuvent être affichées simultanément, chacune avec
+ * une position initiale stable. Les instruments reprennent les composants HELM,
+ * sans dupliquer leur géométrie. La minimisation retire seulement cette fenêtre. */
 const FloatingInstrument: React.FC<FloatingInstrumentProps> = ({
   data,
   type,
   view = 'overview',
   onMinimize,
-  onResetMaxSpeed
+  onResetMaxSpeed,
+  initialPosition = null,
+  onPositionChange
 }) => {
   const cardRef = useRef<HTMLElement>(null);
   const dragRef = useRef<DragState | null>(null);
-  const [position, setPosition] = useState<FloatingPosition | null>(null);
+  const [position, setPosition] = useState<FloatingPosition | null>(initialPosition);
+  const positionRef = useRef<FloatingPosition | null>(initialPosition);
+  const onPositionChangeRef = useRef(onPositionChange);
+
+  useEffect(() => {
+    onPositionChangeRef.current = onPositionChange;
+  }, [onPositionChange]);
+
+  const updatePosition = useCallback((next: FloatingPosition) => {
+    positionRef.current = next;
+    setPosition(next);
+    onPositionChangeRef.current?.(next);
+  }, []);
 
   useEffect(() => {
     const onPointerMove = (event: PointerEvent) => {
@@ -57,7 +80,7 @@ const FloatingInstrument: React.FC<FloatingInstrumentProps> = ({
       if (!drag || event.pointerId !== drag.pointerId || !card || !container) return;
       const containerRect = container.getBoundingClientRect();
       const cardRect = card.getBoundingClientRect();
-      setPosition(clampFloatingPosition(
+      updatePosition(clampFloatingPosition(
         {
           x: event.clientX - containerRect.left - drag.offsetX,
           y: event.clientY - containerRect.top - drag.offsetY
@@ -77,7 +100,7 @@ const FloatingInstrument: React.FC<FloatingInstrumentProps> = ({
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
     };
-  }, []);
+  }, [updatePosition]);
 
   const startDrag = (event: React.PointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
@@ -94,11 +117,44 @@ const FloatingInstrument: React.FC<FloatingInstrumentProps> = ({
       offsetY: event.clientY - cardRect.top
     };
     // Passe d'un ancrage right/top CSS à des coordonnées relatives à la carte.
-    setPosition({
+    updatePosition({
       x: cardRect.left - containerRect.left,
       y: cardRect.top - containerRect.top
     });
   };
+
+  // À la réouverture ou après un redimensionnement, conserve la dernière
+  // position tout en la ramenant dans les limites réellement disponibles.
+  useEffect(() => {
+    const clampToContainer = () => {
+      const card = cardRef.current;
+      const container = card?.parentElement;
+      const current = positionRef.current;
+      if (!card || !container || !current) return;
+      const containerRect = container.getBoundingClientRect();
+      const cardRect = card.getBoundingClientRect();
+      // jsdom et les conteneurs masqués n'ont pas de géométrie exploitable.
+      if (containerRect.width <= 0 || containerRect.height <= 0 || cardRect.width <= 0 || cardRect.height <= 0) return;
+      const clamped = clampFloatingPosition(
+        current,
+        { width: containerRect.width, height: containerRect.height },
+        { width: cardRect.width, height: cardRect.height }
+      );
+      if (clamped.x !== current.x || clamped.y !== current.y) updatePosition(clamped);
+    };
+    clampToContainer();
+    window.addEventListener('resize', clampToContainer);
+    const container = cardRef.current?.parentElement;
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && container) {
+      observer = new ResizeObserver(clampToContainer);
+      observer.observe(container);
+    }
+    return () => {
+      window.removeEventListener('resize', clampToContainer);
+      observer?.disconnect();
+    };
+  }, [updatePosition]);
 
   const cog = data.compass?.cog ?? null;
   const hdg = data.compass?.heading ?? null;
@@ -184,14 +240,14 @@ const FloatingInstrument: React.FC<FloatingInstrumentProps> = ({
     );
   };
 
-  const style: React.CSSProperties = position
+  const style: React.CSSProperties | undefined = position
     ? { left: position.x, top: position.y, right: 'auto' }
-    : { right: 16, top: 16 };
+    : undefined;
 
   return (
     <section
       ref={cardRef}
-      className={`floating-instrument floating-instrument-${type}`}
+      className={`floating-instrument floating-instrument-${type} floating-instrument-slot-${SLOTS[type]}`}
       style={style}
       data-testid="floating-instrument"
       data-instrument={type}

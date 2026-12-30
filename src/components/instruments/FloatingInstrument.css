@@ -23,6 +23,39 @@
   box-shadow: 0 4px 16px var(--shadow-color);
 }
 
+/* #251 : grille 2×2 par défaut, une rangée sur les cartes peu hautes. */
+.floating-instrument-slot-0 {
+  right: 16px;
+  top: 16px;
+}
+
+.floating-instrument-slot-1 {
+  right: 222px;
+  top: 16px;
+}
+
+.floating-instrument-slot-2 {
+  right: 16px;
+  top: 262px;
+}
+
+.floating-instrument-slot-3 {
+  right: 222px;
+  top: 262px;
+}
+
+@media (max-height: 700px) {
+  .floating-instrument-slot-2 {
+    right: 428px;
+    top: 16px;
+  }
+
+  .floating-instrument-slot-3 {
+    right: 634px;
+    top: 16px;
+  }
+}
+
 .floating-instrument-header {
   flex: 0 0 auto;
   display: flex;
@@ -87,122 +120,146 @@
   justify-content: center;
 }
 
-/* VITESSE : jauge HELM compactée, RESET conservé. */
-.floating-instrument-speed {
-  width: 280px;
+/* VITESSE, COMPAS, VENT, PROFONDEUR : même empreinte compacte 190 × 150–200 px. */
+.floating-instrument-speed,
+.floating-instrument-compass,
+.floating-instrument-wind,
+.floating-instrument-depth {
+  width: 190px;
 }
 
-.floating-instrument-speed .floating-instrument-body {
-  padding: 0.35rem;
+.floating-instrument-speed .floating-instrument-body,
+.floating-instrument-compass .floating-instrument-body,
+.floating-instrument-wind .floating-instrument-body,
+.floating-instrument-depth .floating-instrument-body {
+  padding: 0.25rem;
+}
+
+.floating-instrument-compact {
+  height: clamp(150px, 24vh, 200px);
 }
 
 .floating-instrument-speed .speed-gauge-moto {
   flex: 0 0 auto;
   width: 100%;
-  height: clamp(220px, 36vh, 300px);
-}
-
-/* COMPAS : course-up HELM, COG/HDG restent dans le cadran. */
-.floating-instrument-compass {
-  width: 220px;
+  height: 100%;
 }
 
 .floating-instrument-compass-compact {
-  padding: 0.25rem;
+  padding: 0;
 }
 
-/* VENT : cadran Raymarine + les quatre lectures TWS/AWS/TWA/AWA, comme
-   le central HELM mais dans une fenêtre plus petite. */
-.floating-instrument-wind {
-  width: 340px;
-}
-
-.floating-instrument-wind .floating-instrument-body {
-  padding: 0.45rem;
+.floating-instrument-compass-compact .compass-courseup {
+  width: 100%;
+  height: 100%;
 }
 
 .floating-instrument-wind-compact {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 0.65rem;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
 }
 
 .floating-wind-dial {
-  flex: 0 0 126px;
-  width: 126px;
-  height: 126px;
-  display: flex;
+  flex: 0 0 clamp(70px, 12vh, 100px);
+  width: clamp(70px, 12vh, 100px);
+  height: clamp(70px, 12vh, 100px);
+}
+
+.floating-wind-dial .wind-dial {
+  width: 100%;
+  height: 100%;
+}
+
+.floating-wind-readouts {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 0.15rem 0.4rem;
+}
+
+.floating-wind-readouts .helm-readout {
   align-items: center;
   justify-content: center;
 }
 
-.floating-wind-dial .wind-dial {
-  width: 126px;
-  height: 126px;
-  max-width: 100%;
-}
-
-.floating-wind-readouts {
-  flex: 1 1 140px;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem 0.75rem;
-}
-
-.floating-wind-readouts .helm-readout {
-  align-items: flex-start;
+.floating-wind-readouts .helm-readout-lbl {
+  font-size: 0.55rem;
 }
 
 .floating-wind-readouts .helm-readout strong {
-  font-size: 1.05rem;
+  font-size: 0.8rem;
   white-space: nowrap;
 }
 
-/* PROFONDEUR : colonne HELM/COASTAL compacte, 0 m en bas et alerte conservés. */
-.floating-instrument-depth {
-  width: 220px;
-}
-
-.floating-instrument-depth .floating-instrument-body {
-  padding: 0.35rem 0.45rem 0.45rem;
+.floating-instrument-depth-compact {
+  padding: 0;
 }
 
 .floating-instrument-depth .depth-instrument {
-  align-items: stretch;
-  justify-content: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.25rem 0.35rem;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-items: center;
   overflow: visible;
   container-type: normal;
 }
 
+.floating-instrument-depth .coastal-depth-alert {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.15rem;
+  font-size: 0.55rem;
+}
+
 .floating-instrument-depth .coastal-depth-value {
-  padding: 0.1rem 0;
+  grid-column: 1;
+  grid-row: 2;
+  padding: 0;
 }
 
 .floating-instrument-depth .coastal-depth-value strong {
-  font-size: 1.6rem;
+  font-size: 1.2rem;
+}
+
+.floating-instrument-depth .coastal-depth-value span {
+  font-size: 0.7rem;
 }
 
 .floating-instrument-depth .coastal-depth-stage {
-  flex: 0 0 auto;
-  height: clamp(140px, 24vh, 190px);
-  padding: 0 0.25rem;
+  grid-column: 2;
+  grid-row: 2;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
 }
 
 .floating-instrument-depth .coastal-depth-foot {
-  gap: 0.5rem;
-  padding: 0.25rem 0 0;
+  grid-column: 3;
+  grid-row: 2;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0;
+}
+
+.floating-instrument-depth .coastal-depth-foot .helm-readout {
+  align-items: center;
+}
+
+.floating-instrument-depth .coastal-depth-foot .helm-readout-lbl {
+  font-size: 0.55rem;
 }
 
 .floating-instrument-depth .coastal-depth-foot .helm-readout strong {
-  font-size: 0.85rem;
-}
-
-.floating-instrument-depth .coastal-depth-alert {
-  margin: 0.2rem;
-  padding: 0.25rem;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
 }
 
 /* Icônes de sélection dans les tuiles du bandeau (#249). */
@@ -245,30 +302,4 @@
   border-color: var(--accent-color);
   background: var(--bg-primary);
   color: var(--accent-color);
-}
-
-@media (max-width: 900px) {
-  .floating-instrument-speed {
-    width: 240px;
-  }
-
-  .floating-instrument-wind {
-    width: 300px;
-  }
-
-  .floating-instrument-wind-compact {
-    gap: 0.4rem;
-  }
-
-  .floating-wind-dial,
-  .floating-wind-dial .wind-dial {
-    flex-basis: 110px;
-    width: 110px;
-    height: 110px;
-  }
-
-  .floating-instrument-compass,
-  .floating-instrument-depth {
-    width: 200px;
-  }
 }

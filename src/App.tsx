@@ -8,7 +8,7 @@ import CoastalPanel from './components/instruments/CoastalPanel';
 import ControlPanel, { MapBaseStyle } from './components/ControlPanel';
 import FloatingInstrument from './components/instruments/FloatingInstrument';
 import { getUiMode } from './utils/instrumentMode';
-import type { FloatingInstrumentType } from './utils/floatingInstrument';
+import type { FloatingInstrumentType, FloatingPosition } from './utils/floatingInstrument';
 import type { UiMode } from './utils/instrumentMode';
 import { Position } from './types';
 import MapView from './components/MapView';
@@ -73,9 +73,23 @@ const App: React.FC = () => {
     }
   };
 
-  // #249 : un seul instrument flottant, choisi depuis les icônes du bandeau.
-  // La même sélection est partagée entre OVERVIEW et ROUTING.
-  const [floatingInstrument, setFloatingInstrument] = React.useState<FloatingInstrumentType | null>(null);
+  // #251 : plusieurs instruments flottants peuvent être ouverts simultanément,
+  // choisis depuis les icônes du bandeau. La sélection est partagée entre
+  // OVERVIEW et ROUTING.
+  const [floatingInstruments, setFloatingInstruments] = React.useState<FloatingInstrumentType[]>([]);
+  const [floatingPositions, setFloatingPositions] = React.useState<
+    Partial<Record<FloatingInstrumentType, FloatingPosition>>
+  >({});
+
+  const updateFloatingPosition = React.useCallback((type: FloatingInstrumentType, position: FloatingPosition) => {
+    setFloatingPositions(current => ({ ...current, [type]: position }));
+  }, []);
+
+  const toggleFloatingInstrument = (type: FloatingInstrumentType) => {
+    setFloatingInstruments(current =>
+      current.includes(type) ? current.filter(item => item !== type) : [...current, type]
+    );
+  };
 
   // Routage (issue #15) : saisie départ/arrivée, panneau outil de la carte.
   // La polaire du bateau est un paramètre global de l'app (réglages carte).
@@ -259,8 +273,8 @@ const App: React.FC = () => {
                 <InstrumentBand
                   data={navigationData}
                   view={activeMode === 'coastal' ? 'coastal' : activeMode === 'prep' ? 'routing' : 'overview'}
-                  floatingInstrument={floatingInstrument}
-                  onFloatingInstrumentChange={setFloatingInstrument}
+                  floatingInstruments={floatingInstruments}
+                  onFloatingInstrumentToggle={toggleFloatingInstrument}
                 />
               </div>
             )}
@@ -311,18 +325,24 @@ const App: React.FC = () => {
               <div className="ui-stage-map-body">
                 <div className="map-container">
                   {profiledMapView}
-                  {/* #249 : la fenêtre vit dans le conteneur de carte, bornée
-                      par FloatingInstrument lors du glisser. La sélection est
-                      partagée entre OVERVIEW et ROUTING. */}
-                  {(activeMode === 'overview' || activeMode === 'prep') && floatingInstrument !== null && (
-                    <FloatingInstrument
-                      data={navigationData}
-                      type={floatingInstrument}
-                      view={activeMode === 'prep' ? 'routing' : 'overview'}
-                      onMinimize={() => setFloatingInstrument(null)}
-                      onResetMaxSpeed={resetMaxSpeed}
-                    />
-                  )}
+                  {/* #251 : chaque fenêtre vit dans le conteneur de carte,
+                      bornée par FloatingInstrument lors du glisser. Les
+                      sélections sont partagées entre OVERVIEW et ROUTING. */}
+                  {(activeMode === 'overview' || activeMode === 'prep') &&
+                    floatingInstruments.map(type => (
+                      <FloatingInstrument
+                        key={type}
+                        data={navigationData}
+                        type={type}
+                        view={activeMode === 'prep' ? 'routing' : 'overview'}
+                        onMinimize={() =>
+                          setFloatingInstruments(current => current.filter(item => item !== type))
+                        }
+                        onResetMaxSpeed={resetMaxSpeed}
+                        initialPosition={floatingPositions[type] ?? null}
+                        onPositionChange={position => updateFloatingPosition(type, position)}
+                      />
+                    ))}
                 </div>
                 {/* ROUTING : tout le routing dans le cartouche (#172) */}
                 {showMap && activeMode === 'prep' && (

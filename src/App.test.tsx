@@ -70,12 +70,13 @@ vi.mock('./components', () => ({
 }));
 vi.mock('./components/instruments/BottomInstrumentsPanel', () => ({ default: () => <div /> }));
 vi.mock('./components/instruments/InstrumentBand', () => ({
-  default: ({ view, onFloatingInstrumentChange }: {
+  default: ({ view, onFloatingInstrumentToggle }: {
     view?: string;
-    onFloatingInstrumentChange?: (type: 'wind' | null) => void;
+    onFloatingInstrumentToggle?: (type: 'wind' | 'speed') => void;
   }) => (
     <div data-testid={`${view ?? 'overview'}-band-mock`}>
-      <button onClick={() => onFloatingInstrumentChange?.('wind')}>float wind</button>
+      <button onClick={() => onFloatingInstrumentToggle?.('wind')}>float wind</button>
+      <button onClick={() => onFloatingInstrumentToggle?.('speed')}>float speed</button>
     </div>
   )
 }));
@@ -104,17 +105,51 @@ describe('App #227', () => {
     expect(screen.getByTestId('map-view')).toHaveAttribute('data-hide-position-time-labels', 'true');
   });
 
-  it('partage la sélection flottante entre OVERVIEW et ROUTING (#249)', () => {
+  it('partage plusieurs sélections flottantes entre OVERVIEW et ROUTING (#251)', () => {
     render(<App />);
     fireEvent.click(screen.getByText('float wind'));
-    expect(screen.getByTestId('floating-instrument')).toHaveAttribute('data-instrument', 'wind');
+    fireEvent.click(screen.getByText('float speed'));
+    expect(screen.getAllByTestId('floating-instrument')).toHaveLength(2);
     expect(screen.getByRole('region', { name: /OVERVIEW/ })).toBeTruthy();
 
     fireEvent.click(screen.getByText('ROUTING'));
     expect(screen.getByRole('region', { name: /ROUTING/ })).toBeTruthy();
-    expect(screen.getByTestId('floating-instrument')).toBeInTheDocument();
+    expect(screen.getAllByTestId('floating-instrument')).toHaveLength(2);
 
-    fireEvent.click(screen.getByTestId('floating-minimize'));
-    expect(screen.queryByTestId('floating-instrument')).toBeNull();
+    fireEvent.click(screen.getAllByTestId('floating-minimize')[0]);
+    expect(screen.getAllByTestId('floating-instrument')).toHaveLength(1);
+  });
+
+  it('rouvre une fenêtre flottante à sa dernière position (#251)', () => {
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const containerRect = {
+        x: 0, y: 0, top: 0, left: 0, right: 800, bottom: 600,
+        width: 800, height: 600, toJSON: () => ({})
+      };
+      if (this.classList.contains('floating-instrument')) {
+        return {
+          ...containerRect, x: 100, y: 120, top: 120, left: 100,
+          right: 290, bottom: 300, width: 190, height: 180
+        };
+      }
+      return containerRect;
+    });
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByText('float wind'));
+      fireEvent.pointerDown(screen.getByTestId('floating-drag-handle'), {
+        pointerId: 1, button: 0, clientX: 110, clientY: 130
+      });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 210, clientY: 230 });
+      fireEvent.pointerUp(window, { pointerId: 1 });
+
+      fireEvent.click(screen.getByTestId('floating-minimize'));
+      expect(screen.queryByTestId('floating-instrument')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByText('float wind'));
+      expect(screen.getByTestId('floating-instrument')).toHaveStyle({ left: '200px', top: '220px' });
+    } finally {
+      rectSpy.mockRestore();
+    }
   });
 });
