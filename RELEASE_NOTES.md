@@ -1,3 +1,18 @@
+# MyNavApp v1.6.0 : AIS Internet, cartes OVERVIEW/ROUTING et instruments flottants
+
+## Nouveautés
+- **AIS Internet** (#247, PR #248) : migration du flux AIS Internet vers Open Waters AIS `/v1/stream`, avec snapshot/réabonnement et métadonnées source, licence et attribution.
+- **Fenêtres flottantes** (#249, PR #250 ; #251, PR #252) : instruments HELM compacts dans des fenêtres déplaçables au-dessus de la carte, sélection multiple depuis le bandeau, partage OVERVIEW/ROUTING et restauration de la dernière position avec bornage.
+- **Carte OVERVIEW/ROUTING** (#245, PR #246) : suppression des cartouches POSITION/HEURE dupliqués, vue legacy inchangée.
+
+## Technique
+- `VERSION`, `package.json`, `package-lock.json` : 1.5.0 → 1.6.0 ; pin moteur inchangé `mynav-routing @ v0.6.0`.
+- `docs/archi.md` : en-tête v1.6.0.
+- Captures visuelles validées en dark/light/night et 1100×600 pour les fenêtres flottantes.
+
+## Issues fermées (principales)
+#245, #247, #249, #251
+
 # MyNavApp v1.5.0 : instruments enrichis et UX OVERVIEW
 
 ## Nouveautés
