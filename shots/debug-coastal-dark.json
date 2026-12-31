@@ -1,0 +1,82 @@
+{
+  "diag": {
+    "stage": {
+      "className": "coastal-map-stage",
+      "childCount": 1,
+      "rect": {
+        "x": 976.71875,
+        "y": 232.796875,
+        "width": 435.875,
+        "height": 603.828125,
+        "top": 232.796875,
+        "right": 1412.59375,
+        "bottom": 836.625,
+        "left": 976.71875
+      },
+      "style": {
+        "display": "block",
+        "position": "relative",
+        "width": "435.875px",
+        "height": "603.828px",
+        "minHeight": "0px",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "visibility": "visible",
+        "opacity": "1",
+        "overflow": "hidden",
+        "zIndex": "auto"
+      }
+    },
+    "canvas": {
+      "className": "coastal-map-canvas maplibregl-map",
+      "childCount": 2,
+      "rect": {
+        "x": 977.71875,
+        "y": 233.796875,
+        "width": 433.875,
+        "height": 601.828125,
+        "top": 233.796875,
+        "right": 1411.59375,
+        "bottom": 835.625,
+        "left": 977.71875
+      },
+      "style": {
+        "display": "block",
+        "position": "absolute",
+        "width": "433.875px",
+        "height": "601.828px",
+        "minHeight": "0px",
+        "backgroundColor": "rgb(15, 36, 56)",
+        "visibility": "visible",
+        "opacity": "1",
+        "overflow": "hidden",
+        "zIndex": "auto"
+      }
+    },
+    "canvasHtml": "<div class=\"coastal-map-canvas maplibregl-map\" role=\"img\" aria-label=\"Carte du mouillage\"><div class=\"maplibregl-canvas-container maplibregl-interactive maplibregl-touch-drag-pan maplibregl-touch-zoom-rotate\"><canvas class=\"maplibregl-canvas\" tabindex=\"0\" aria-label=\"Map\" role=\"region\" width=\"434\" height=\"602\" style=\"width: 434px; height: 602px;\"></canvas><div style=\"width: 26px; height: 26px; transform: translate(-50%, -50%) translate(217px, 301px) rotateX(0deg) rotateZ(0deg); opacity: 1;\" class=\"maplibregl-marker maplibregl-marker-anchor-center\" aria-label=\"Map marker\" role=\"button\"><svg cla",
+    "cardHtml": "<div class=\"instrument-card\" data-testid=\"instrument-CARTE\"><div class=\"instrument-card-header\"><span class=\"instrument-title\">CARTE</span><span class=\"instrument-card-info\"></span></div><div class=\"instrument-card-body\" data-testid=\"instrument-card-body\"><div class=\"coastal-map-stage\" data-testid=\"coastal-map\" data-map-engine=\"maplibre\"><div class=\"coastal-map-canvas maplibregl-map\" role=\"img\" aria-label=\"Carte du mouillage\"><div class=\"maplibregl-canvas-container maplibregl-interactive maplibregl-touch-drag-pan maplibregl-touch-zoom-rotate\"><canvas class=\"maplibregl-canvas\" tabindex=\"0\" aria-label=\"Map\" role=\"region\" width=\"434\" height=\"602\" style=\"width: 434px; height: 602px;\"></canvas><div style=\"width: 26px; height: 26px; transform: translate(-50%, -50%) translate(217px, 301px) rotateX(0deg) rotateZ(0deg); opacity: 1;\" class=\"maplibregl-marker maplibregl-marker-anchor-center\" aria-label=\"Map marker\" role=\"button\"><svg class=\"coastal-map-boat-icon\" width=\"26\" height=\"26\" viewBox=\"0 0 26 26\" style=\"transform:rotate(132deg)\">\n    <path d=\"M 13 3 L 7.5 22 L 13 18.5 L 18.5 22 Z\" fill=\"#ffffff\" stroke=\"#1a2530\" stroke-width=\"1\"></path>\n  </svg></div></div><div class=\"maplibregl-cont",
+    "fallback": false,
+    "windowL": "undefined",
+    "canvasRule": ".theme-light .coastal-map-canvas { background: rgb(220, 233, 242); }",
+    "tileResourceEntries": 0
+  },
+  "consoleMsgs": [
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x18fc02e08800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x18fc02e08800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x18fc02e08800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x18fc02e08800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+    }
+  ],
+  "pageErrors": [],
+  "tileResponses": []
+}
