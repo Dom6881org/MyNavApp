@@ -132,7 +132,7 @@ flowchart LR
 | Frontend | `src/hooks/useRealGPS.ts` | Geolocation API du navigateur |
 | Frontend | `src/hooks/useWindForecast.ts` | Vent du point + grille de barbes (GRIB prioritaire, repli Open-Météo) |
 | Frontend | `src/hooks/useRouting*.ts`, `useGrib`, `useTrackRecorder`, `useAISSettings`, `useDashboardLayout` | Routage, GRIB, tracks, AIS, thème/unités/disposition |
-| Frontend | `src/components/MapViewSimple.tsx` | Carte Leaflet : bateau, barbes de vent, AIS, routage, tracks |
+| Frontend | `src/components/MapViewSimple.tsx` | Carte Leaflet : bateau, barbes de vent, AIS, routage, tracks ; fond standard uniquement (#261, variantes `muted`/`faded` et clé `mapBaseStyle` retirées) |
 | Frontend | `src/components/MapLibreSeamapSpike.tsx` + `src/utils/mapLibreSeamapSpike.ts` | Spike #257 (`?maplibre=1`) : MapLibre GL JS + Seamap en ligne, overlays partiels ; Leaflet reste le défaut |
 | Frontend | `src/hooks/useMotionSensors.ts` + `src/utils/motion.ts` + `src/components/MotionPanel.tsx` | Capteurs de mouvement de la tablette : gîte, tangage, période de roulis (DeviceMotion, Firefox Android — #152) |
 | Frontend | `src/utils/routeCursor.ts` + `src/components/RouteTimeCursor.tsx` | Curseur temporel de la route : position/cap/SOG interpolés à un instant choisi (A2 #154) |
