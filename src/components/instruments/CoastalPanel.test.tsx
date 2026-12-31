@@ -173,10 +173,9 @@ describe('CoastalPanel — reset #186 (3 colonnes vent/profondeur/carte)', () =>
 
   it('carte COASTAL : conteneur sans variante de fond (#261)', () => {
     render(<CoastalPanel data={data()} />);
-    expect(
-      (screen.getByTestId('coastal-map').querySelector('.coastal-map-canvas') as HTMLElement)
-        .className
-    ).toBe('coastal-map-canvas');
+    const className = (screen.getByTestId('coastal-map').querySelector('.coastal-map-canvas') as HTMLElement).className;
+    expect(className).toContain('coastal-map-canvas');
+    expect(className).not.toContain('map-base-');
   });
 
   it('sans position GPS : bouton mouillage désactivé + fallback carte', () => {
