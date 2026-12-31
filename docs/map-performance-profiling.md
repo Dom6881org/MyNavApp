@@ -17,8 +17,8 @@ Dans les outils de développement du navigateur :
    conservées (`count`), les barbes ajoutées/modifiées/supprimées et le zoom.
    Le pane Leaflet `wind-barbs` porte également `data-wind-barbs-count`.
 3. Dans **Performance**, noter le FPS moyen/minimum et les frames perdues.
-   Pour isoler le filtre de fond, répéter le pan en styles de carte standard,
-   muted et faded, sans changer l'échelle ni le scénario.
+   Pour isoler le rendu du fond, répéter le pan en style de carte standard,
+   sans changer l'échelle ni le scénario.
 4. Répéter le pan z14+ hors de la zone GRIB puis dans cette zone. Relever dans
    **Network** les requêtes météo et leurs statuts, dont les éventuels 429, ainsi
    que `status.gridError`.
