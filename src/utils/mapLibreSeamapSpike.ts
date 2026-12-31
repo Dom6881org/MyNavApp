@@ -52,7 +52,7 @@ export function positionsToGeoJSON(positions: Array<{ latitude: number; longitud
   const coordinates = positions.map(position => [position.longitude, position.latitude] as [number, number]);
   return {
     type: 'FeatureCollection',
-    features: coordinates.length > 0
+    features: coordinates.length >= 2
       ? [{
           type: 'Feature',
           properties: { kind: 'track' },
@@ -67,8 +67,8 @@ export function routeToGeoJSON(result: any): any {
   const geojsonCoordinates = result.found && result.geojson?.features?.[0]?.geometry?.coordinates;
   const coordinates: Array<[number, number]> = geojsonCoordinates
     ? geojsonCoordinates
-    : (result.coords ?? []).map((position: { latitude: number; longitude: number }) =>
-        [position.longitude, position.latitude] as [number, number]);
+    : (result.coords ?? []).map(([latitude, longitude]: [number, number]) =>
+        [longitude, latitude] as [number, number]);
   const features: any[] = [];
   if (coordinates.length >= 2) {
     features.push({

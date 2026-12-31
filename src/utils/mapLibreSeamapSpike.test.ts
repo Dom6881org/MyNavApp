@@ -67,6 +67,10 @@ describe('positionsToGeoJSON', () => {
   it('retourne une collection vide sans positions', () => {
     expect(positionsToGeoJSON([]).features).toEqual([]);
   });
+
+  it('n’émet pas de LineString invalide avec une seule position', () => {
+    expect(positionsToGeoJSON([{ latitude: 42.65, longitude: 3.05 }]).features).toEqual([]);
+  });
 });
 
 describe('routeToGeoJSON', () => {
@@ -86,7 +90,7 @@ describe('routeToGeoJSON', () => {
   it('convertit les coords moteur [lat, lon] quand la route n’est pas trouvée', () => {
     const geojson = routeToGeoJSON({
       found: false,
-      coords: [{ latitude: 42.65, longitude: 3.05 }, { latitude: 42.66, longitude: 3.06 }]
+      coords: [[42.65, 3.05], [42.66, 3.06]]
     });
     expect(geojson.features[0].geometry.coordinates).toEqual([[3.05, 42.65], [3.06, 42.66]]);
   });
