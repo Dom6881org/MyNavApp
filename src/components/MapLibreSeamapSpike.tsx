@@ -60,7 +60,6 @@ const MapLibreSeamapSpike: React.FC<MapViewSimpleProps> = (props) => {
     routingPickTarget = null,
     onRoutingMapPick,
     routingRoute,
-    mapBaseStyle = 'standard',
     hidePositionTimeLabels = false,
     size
   } = props;
@@ -315,17 +314,6 @@ const MapLibreSeamapSpike: React.FC<MapViewSimpleProps> = (props) => {
       canvas.style.cursor = '';
     };
   }, [mapReady, routingPickTarget, onRoutingMapPick]);
-
-  useEffect(() => {
-    if (!mapReady) return;
-    const canvas = mapRef.current?.getCanvas() as HTMLCanvasElement | undefined;
-    if (!canvas) return;
-    canvas.style.filter = mapBaseStyle === 'muted'
-      ? 'saturate(0.65)'
-      : mapBaseStyle === 'faded'
-        ? 'opacity(0.72)'
-        : 'none';
-  }, [mapReady, mapBaseStyle]);
 
   const recenter = () => {
     setFollowVesselEnabled(true);

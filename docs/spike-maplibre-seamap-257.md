@@ -24,7 +24,6 @@ Sans ce paramètre, MyNavApp utilise exactement le rendu Leaflet existant. Le sp
 - Sélection de départ/arrivée sur la carte lors du routage.
 - Recentrage sur le bateau et désactivation immédiate du suivi au glisser, sans recentrage GPS pendant le pan.
 - Rotation north / heading / course, sans `jumpTo` si le cap affiché est déjà le bon.
-- Variantes de fond `standard`, `muted` et `faded` par approximation CSS sur le canvas MapLibre. Elles ne sont pas équivalentes aux variantes Leaflet, qui filtrent uniquement les tuiles OSM de fond.
 
 ## Limites à arbitrer par Dom
 

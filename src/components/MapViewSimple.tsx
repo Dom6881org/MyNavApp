@@ -3,7 +3,7 @@ import * as LeafletBundle from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '@tomickigrzegorz/leaflet-rotate';
 import { AISBackendState, AISSource, AISTarget, DashboardLayout, NavigationData, Position, TrackRecorderStatus, TrackSummary, UnitChangeHandler, WindData } from '../types';
-import ControlPanel, { MapBaseStyle } from './ControlPanel';
+import ControlPanel from './ControlPanel';
 import RoutingPanel, { RoutingPickTarget } from './RoutingPanel';
 import MapPositionReadout from './MapPositionReadout';
 import AppLogo from './AppLogo';
@@ -67,9 +67,6 @@ export interface MapViewSimpleProps {
   hideRoutingTool?: boolean;
   /** #245 : OVERVIEW/ROUTING affichent POSITION/TIME dans le bandeau. */
   hidePositionTimeLabels?: boolean;
-  /** #228 : fond de carte piloté depuis l'onglet CONFIG (App). */
-  mapBaseStyle?: MapBaseStyle;
-  onMapBaseStyleChange?: (style: MapBaseStyle) => void;
 }
 
 type TrackRecorderControls = {
@@ -113,8 +110,6 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
   data,
   hideRoutingTool = false,
   hidePositionTimeLabels = false,
-  mapBaseStyle: controlledMapBaseStyle,
-  onMapBaseStyleChange,
   onWindGridRequest,
   onRoutingMapPick,
   routingPickTarget = null,
@@ -166,26 +161,6 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
     const timerId = window.setInterval(() => setRecordingNow(Date.now()), 1000);
     return () => window.clearInterval(timerId);
   }, [isTrackRecording]);
-  const [internalMapBaseStyle, setInternalMapBaseStyle] = useState<MapBaseStyle>(() => {
-    try {
-      const stored = localStorage.getItem('mapBaseStyle');
-      return stored === 'muted' || stored === 'faded' ? stored : 'standard';
-    } catch {
-      return 'standard';
-    }
-  });
-  const changeInternalMapBaseStyle = (style: MapBaseStyle) => {
-    setInternalMapBaseStyle(style);
-    try {
-      localStorage.setItem('mapBaseStyle', style);
-    } catch {
-      // Storage unavailable: the choice only lasts for this session.
-    }
-  };
-  // #228 : si App pilote le fond (onglet CONFIG), on utilise ses props ;
-  // sinon repli sur l'état interne historique.
-  const mapBaseStyle = controlledMapBaseStyle ?? internalMapBaseStyle;
-  const changeMapBaseStyle = onMapBaseStyleChange ?? changeInternalMapBaseStyle;
   const canOpenSettings = Boolean(
     layout && gpsStatus && onThemeChange && onUnitChange && onToggleGPSConnection
   );
@@ -740,7 +715,7 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
       
       {/* Map container */}
       <div 
-        className={`marine-chart-canvas map-base-${mapBaseStyle}`}
+        className="marine-chart-canvas"
         ref={mapRef}
         style={{
           width: '100%',
@@ -889,8 +864,6 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
                       onToggleGPSConnection={onToggleGPSConnection}
                       onThemeChange={onThemeChange}
                       onUnitChange={onUnitChange}
-                      mapBaseStyle={mapBaseStyle}
-                      onMapBaseStyleChange={changeMapBaseStyle}
                       routingPolars={routingPolar?.polars}
                       routingPolarId={routingPolar?.polarId ?? null}
                       onRoutingPolarChange={routingPolar?.setPolarId}
