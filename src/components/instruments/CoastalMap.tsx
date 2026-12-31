@@ -92,7 +92,7 @@ const CoastalMap: React.FC<CoastalMapProps> = ({
           style,
           center: [initialPosition.longitude, initialPosition.latitude],
           zoom: 15,
-          attributionControl: true,
+          attributionControl: { compact: true },
           transformRequest: createSeamapTransformRequest(true),
           fadeDuration: 0
         });
@@ -157,7 +157,7 @@ const CoastalMap: React.FC<CoastalMapProps> = ({
     } else {
       boatRef.current.setLngLat(lngLat);
     }
-    const boatIcon = boatRef.current.getElement().querySelector<HTMLElement>('.coastal-map-boat-icon');
+    const boatIcon = boatRef.current.getElement().querySelector('.coastal-map-boat-icon') as HTMLElement | null;
     if (boatIcon) boatIcon.style.transform = `rotate(${heading ?? 0}deg)`;
     map.jumpTo({ center: lngLat });
 

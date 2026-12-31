@@ -290,7 +290,7 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
           style,
           center: initialPosition ? [initialPosition.longitude, initialPosition.latitude] : [3.05, 42.65],
           zoom: initialPosition ? 15 : 11,
-          attributionControl: true,
+          attributionControl: { compact: true },
           transformRequest: createSeamapTransformRequest(true),
           fadeDuration: 0
         });

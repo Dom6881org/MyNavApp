@@ -109,11 +109,11 @@ describe('routeToGeoJSON', () => {
   it('lit les deux conventions de motorFlags par point ou par tronçon', () => {
     const coordinates = [[3.05, 42.65], [3.1, 42.7], [3.2, 42.8]];
     const byPoint = routeLineToGeoJSON({ found: true, geojson: { features: [{ geometry: { coordinates } }] }, motorFlags: [false, false, true] });
-    expect(byPoint.features.map((feature) => feature.properties.motor)).toEqual([false, true]);
+    expect(byPoint.features.map((feature: { properties: { motor: boolean } }) => feature.properties.motor)).toEqual([false, true]);
     const bySegment = routeLineToGeoJSON({ found: true, geojson: { features: [{ geometry: { coordinates } }] }, motorFlags: [false, true] });
-    expect(bySegment.features.map((feature) => feature.properties.motor)).toEqual([false, true]);
+    expect(bySegment.features.map((feature: { properties: { motor: boolean } }) => feature.properties.motor)).toEqual([false, true]);
     const firstSegment = routeLineToGeoJSON({ found: true, geojson: { features: [{ geometry: { coordinates } }] }, motorFlags: [true, false] });
-    expect(firstSegment.features.map((feature) => feature.properties.motor)).toEqual([true, false]);
+    expect(firstSegment.features.map((feature: { properties: { motor: boolean } }) => feature.properties.motor)).toEqual([true, false]);
   });
 });
 
