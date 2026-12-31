@@ -2032,10 +2032,21 @@ button.helm-tile.active:focus-visible {
 .coastal-map-canvas {
   /* #186 : positionné en absolu dans le stage (position: relative) —
      taille TOUJOURS résolue (inset), quel que soit l'étirement flex
-     du parent au moment de l'init Leaflet. */
+     du parent au moment de l'init MapLibre. */
   position: absolute;
   inset: 0;
   background: #0f2438;
+}
+
+.coastal-map-canvas,
+.coastal-map-canvas *,
+.coastal-map-canvas *::before,
+.coastal-map-canvas *::after {
+  transition: none !important;
+}
+
+.coastal-map-canvas .maplibregl-canvas {
+  display: block;
 }
 
 .theme-light .coastal-map-canvas {

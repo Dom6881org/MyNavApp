@@ -1,17 +1,19 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useEffect, useRef, useState } from 'react';
-import * as LeafletBundle from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Position } from '../../types';
 import { formatCoordinate } from '../../utils/formatCoordinate';
 import type { AnchorRecord } from '../../hooks/useAnchor';
 import { formatAnchorTime } from '../../hooks/useAnchor';
+import { SEAMAP_STYLE_URL, createSeamapTransformRequest, emptyFeatureCollection } from '../../utils/mapLibre';
 import InstrumentCard from './InstrumentCard';
 
 /** Carte du reset COASTAL (#186, maquettes c1/c4 validées) :
  * « Fond + bateau + ⚓ uniquement, épuré au max » (Dom).
  *
  * Composant carte MINIMAL dédié — PAS MapViewSimple (64 Ko : barbes de
- * vent, tracks, AIS, outils de routage…). Fond OSM + seamarks + bateau
+ * vent, tracks, AIS, outils de routage…). Fond Seamap + bateau
  * + marqueur ⚓ du mouillage, rien d'autre.
  *
  * Pied de carte : bouton « ⚓ MOUILLAGE FAIT » pleine largeur (accent) ;
@@ -30,28 +32,24 @@ interface CoastalMapProps {
   onClearAnchor: () => void;
 }
 
-/** window.L est déclaré globalement par MapViewSimple (LeafletObject) —
- * même mécanique que la carte principale. */
+const makeBoatElement = (heading: number): HTMLElement => {
+  const element = document.createElement('div');
+  element.style.width = '26px';
+  element.style.height = '26px';
+  element.innerHTML = `<svg class="coastal-map-boat-icon" width="26" height="26" viewBox="0 0 26 26" style="transform:rotate(${heading}deg)">
+    <path d="M 13 3 L 7.5 22 L 13 18.5 L 18.5 22 Z" fill="#ffffff" stroke="#1a2530" stroke-width="1"/>
+  </svg>`;
+  return element;
+};
 
-/** Icône bateau minimaliste : triangle blanc orienté au cap. */
-const makeBoatIcon = (L: typeof LeafletBundle, heading: number) =>
-  L.divIcon({
-    className: 'coastal-map-boat-icon',
-    html: `<svg width="26" height="26" viewBox="0 0 26 26" style="transform: rotate(${heading}deg)">
-      <path d="M 13 3 L 7.5 22 L 13 18.5 L 18.5 22 Z" fill="#ffffff" stroke="#1a2530" stroke-width="1"/>
-    </svg>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13]
-  });
-
-/** Marqueur ⚓ du mouillage : pastille accent + ancre blanche. */
-const makeAnchorIcon = (L: typeof LeafletBundle) =>
-  L.divIcon({
-    className: 'coastal-map-anchor-icon',
-    html: `<span class="coastal-map-anchor-pin">⚓</span>`,
-    iconSize: [30, 30],
-    iconAnchor: [15, 15]
-  });
+const makeAnchorElement = (): HTMLElement => {
+  const element = document.createElement('div');
+  element.className = 'coastal-map-anchor-icon';
+  element.style.width = '30px';
+  element.style.height = '30px';
+  element.innerHTML = '<span class="coastal-map-anchor-pin">⚓</span>';
+  return element;
+};
 
 const CoastalMap: React.FC<CoastalMapProps> = ({
   position,
@@ -61,19 +59,71 @@ const CoastalMap: React.FC<CoastalMapProps> = ({
   onClearAnchor
 }) => {
   const mapDivRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<LeafletBundle.Map | null>(null);
+  const mapRef = useRef<any>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
-  const boatRef = useRef<LeafletBundle.Marker | null>(null);
-  const anchorMarkerRef = useRef<LeafletBundle.Marker | null>(null);
-  const anchorLineRef = useRef<LeafletBundle.Polyline | null>(null);
-  const [leafletReady, setLeafletReady] = useState(false);
+  const boatRef = useRef<any>(null);
+  const anchorMarkerRef = useRef<any>(null);
+  const initialPositionRef = useRef<Position | null>(position);
+  if (position && !initialPositionRef.current) initialPositionRef.current = position;
+  const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(false);
+  const hasPosition = position !== null;
 
-  // Leaflet identique au MapViewSimple : bundle exposé via window.L.
+  // Init une seule fois, dès qu'une position GPS est disponible.
   useEffect(() => {
-    window.L = LeafletBundle;
-    setLeafletReady(true);
-  }, []);
+    if (!hasPosition || mapRef.current || !mapDivRef.current) return;
+    let cancelled = false;
+    const initialPosition = initialPositionRef.current;
+
+    const initialize = async () => {
+      try {
+        let style: any = SEAMAP_STYLE_URL;
+        try {
+          const response = await fetch(SEAMAP_STYLE_URL, { cache: 'no-store' });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          style = await response.json();
+        } catch {
+          // L'URL directe reste utilisable si le rechargement no-store échoue.
+        }
+        if (cancelled || !mapDivRef.current || !initialPosition) return;
+        const map = new maplibregl.Map({
+          container: mapDivRef.current,
+          style,
+          center: [initialPosition.longitude, initialPosition.latitude],
+          zoom: 15,
+          attributionControl: true,
+          transformRequest: createSeamapTransformRequest(true),
+          fadeDuration: 0
+        });
+        mapRef.current = map;
+        map.on('load', () => {
+          if (cancelled) return;
+          map.addSource('coastal-anchor-line', { type: 'geojson', data: emptyFeatureCollection() });
+          map.addLayer({
+            id: 'coastal-anchor-line-layer',
+            type: 'line',
+            source: 'coastal-anchor-line',
+            paint: { 'line-color': '#4488ff', 'line-width': 1.5, 'line-opacity': 0.9, 'line-dasharray': [4, 6] }
+          });
+          setMapReady(true);
+        });
+        map.on('error', () => {
+          if (!cancelled) setMapError(true);
+        });
+        if (typeof ResizeObserver !== 'undefined') {
+          resizeObserverRef.current = new ResizeObserver(() => mapRef.current?.resize());
+          resizeObserverRef.current.observe(mapDivRef.current);
+        }
+      } catch {
+        if (!cancelled) setMapError(true);
+      }
+    };
+
+    void initialize();
+    return () => {
+      cancelled = true;
+    };
+  }, [hasPosition]);
 
   // Démontage (changement de vue) : la carte est détruite proprement.
   useEffect(() => {
@@ -84,118 +134,58 @@ const CoastalMap: React.FC<CoastalMapProps> = ({
       mapRef.current = null;
       boatRef.current = null;
       anchorMarkerRef.current = null;
-      anchorLineRef.current = null;
     };
   }, []);
 
   // Init + update : bateau récentré à chaque position, ⚓ si mouillage.
   useEffect(() => {
-    const L = window.L;
-    if (!leafletReady || !L || !mapDivRef.current || !position) return;
+    if (!mapReady || !position) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const lngLat: [number, number] = [position.longitude, position.latitude];
 
-    try {
-      if (!mapRef.current) {
-        const map = L.map(mapDivRef.current, {
-          center: [position.latitude, position.longitude],
-          zoom: 15,
-          zoomControl: false,
-          attributionControl: true
-        });
-        L.tileLayer('/api/tiles/osm/{z}/{x}/{y}.png', {
-          attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-          className: 'osm-base-tiles',
-          maxZoom: 19,
-          keepBuffer: 2,
-          updateWhenIdle: true,
-          updateWhenZooming: false
-        }).addTo(map);
-        L.tileLayer('/api/tiles/seamark/{z}/{x}/{y}.png', {
-          attribution:
-            '&copy; <a href="https://www.openseamap.org/">OpenSeaMap</a> contributors',
-          maxZoom: 18,
-          minZoom: 9,
-          minNativeZoom: 12,
-          opacity: 0.9,
-          keepBuffer: 2,
-          updateWhenIdle: true,
-          updateWhenZooming: false
-        }).addTo(map);
-        mapRef.current = map;
-        // #186 : la 3e colonne s'étire après le premier render NMEA —
-        // Leaflet doit être informé de la taille réelle du conteneur
-        // (pattern #174 : invalidateSize + ResizeObserver).
-        map.invalidateSize();
-        if (typeof ResizeObserver !== 'undefined' && !resizeObserverRef.current) {
-          resizeObserverRef.current = new ResizeObserver(() => {
-            mapRef.current?.invalidateSize();
-          });
-          resizeObserverRef.current.observe(mapDivRef.current);
-        }
-      }
-
-      const map = mapRef.current;
-      if (!map) return;
-      const boatIcon = makeBoatIcon(L, heading ?? 0);
-      if (!boatRef.current) {
-        boatRef.current = L.marker([position.latitude, position.longitude], {
-          icon: boatIcon,
-          title: 'Vessel',
-          zIndexOffset: 1000
-        }).addTo(map);
-      } else {
-        boatRef.current.setLatLng([position.latitude, position.longitude]);
-        boatRef.current.setIcon(boatIcon);
-      }
-      map.setView([position.latitude, position.longitude]);
-
-      // ⚓ du mouillage : pastille + pointillé vers le bateau.
-      if (anchor) {
-        const anchorPos: LeafletBundle.LatLngExpression = [
-          anchor.latitude,
-          anchor.longitude
-        ];
-        if (!anchorMarkerRef.current) {
-          anchorMarkerRef.current = L.marker(anchorPos, {
-            icon: makeAnchorIcon(L),
-            title: 'Mouillage',
-            zIndexOffset: 1100
-          }).addTo(map);
-        } else {
-          anchorMarkerRef.current.setLatLng(anchorPos);
-        }
-        const line: LeafletBundle.LatLngExpression[] = [
-          anchorPos,
-          [position.latitude, position.longitude]
-        ];
-        if (!anchorLineRef.current) {
-          anchorLineRef.current = L.polyline(line, {
-            color: '#4488ff',
-            weight: 1.5,
-            opacity: 0.9,
-            dashArray: '4 6'
-          }).addTo(map);
-        } else {
-          anchorLineRef.current.setLatLngs(line);
-        }
-      } else {
-        // Retour #186 : QUITTER LE MOUILLAGE — pastille ⚓ et pointillé
-        // doivent DISPARAÎTRE de la carte quand le mouillage est effacé.
-        anchorMarkerRef.current?.remove();
-        anchorMarkerRef.current = null;
-        anchorLineRef.current?.remove();
-        anchorLineRef.current = null;
-      }
-    } catch {
-      setMapError(true);
+    if (!boatRef.current) {
+      const element = makeBoatElement(heading ?? 0);
+      boatRef.current = new maplibregl.Marker({ element, anchor: 'center' })
+        .setLngLat(lngLat)
+        .addTo(map);
+    } else {
+      boatRef.current.setLngLat(lngLat);
     }
-  }, [leafletReady, position, heading, anchor]);
+    const boatIcon = boatRef.current.getElement().querySelector<HTMLElement>('.coastal-map-boat-icon');
+    if (boatIcon) boatIcon.style.transform = `rotate(${heading ?? 0}deg)`;
+    map.jumpTo({ center: lngLat });
+
+    const anchorSource = map.getSource('coastal-anchor-line');
+    if (anchor) {
+      const anchorLngLat: [number, number] = [anchor.longitude, anchor.latitude];
+      if (!anchorMarkerRef.current) {
+        anchorMarkerRef.current = new maplibregl.Marker({ element: makeAnchorElement(), anchor: 'center' })
+          .setLngLat(anchorLngLat)
+          .addTo(map);
+      } else {
+        anchorMarkerRef.current.setLngLat(anchorLngLat);
+      }
+      anchorSource?.setData({
+        type: 'FeatureCollection',
+        features: [{
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'LineString', coordinates: [anchorLngLat, lngLat] }
+        }]
+      });
+    } else {
+      anchorMarkerRef.current?.remove();
+      anchorMarkerRef.current = null;
+      anchorSource?.setData(emptyFeatureCollection());
+    }
+  }, [mapReady, position, heading, anchor]);
 
   const canDropAnchor = position !== null;
 
   return (
     <InstrumentCard title="CARTE" hideToggle>
-      <div className="coastal-map-stage" data-testid="coastal-map">
+      <div className="coastal-map-stage" data-testid="coastal-map" data-map-engine="maplibre">
         <div
           className="coastal-map-canvas"
           ref={mapDivRef}
@@ -227,9 +217,6 @@ const CoastalMap: React.FC<CoastalMapProps> = ({
             {formatCoordinate(anchor.latitude, true)}{' '}
             {formatCoordinate(anchor.longitude, false)}
           </span>
-          {/* Retour #186 : QUITTER LE MOUILLAGE efface le mouillage ;
-              NOUVEAU MOUILLAGE le remplace. Deux boutons accent — le
-              rouge reste réservé aux urgences (choix de Dom). */}
           <div className="coastal-anchor-actions">
             <button
               type="button"

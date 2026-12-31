@@ -5,7 +5,7 @@ Cette squad de développement IA travaille sur **MyNavApp** (app principale) et 
 ## Rôles
 
 ### 🎨 Agent Dev Front-end
-- Écrans, composants et interactions (React 19 / Leaflet), design existant (thèmes light/dark/night, CSS).
+- Écrans, composants et interactions (React 19 / MapLibre GL JS), design existant (thèmes light/dark/night, CSS).
 - Hooks, state local, client API front (SSE/JSON), gestion des erreurs côté UI.
 - Tests front (Vitest + Testing Library). Absorbe l'ancien Agent UI (#32).
 - Issue de rôle : #68. Branches : `feature/front-<slug>` / `fix/front-<slug>`

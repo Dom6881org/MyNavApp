@@ -18,12 +18,33 @@ const data = (overrides: Partial<NavigationData> = {}): NavigationData => ({
   ...overrides
 });
 
+vi.mock('maplibre-gl', () => {
+  class MockMap {
+    on() { return this; }
+    remove() {}
+    resize() {}
+    jumpTo() {}
+    addSource() {}
+    addLayer() {}
+    getSource() { return { setData: vi.fn() }; }
+  }
+  class MockMarker {
+    setLngLat() { return this; }
+    addTo() { return this; }
+    remove() {}
+    getElement() { return document.createElement('div'); }
+  }
+  return { default: { Map: MockMap, Marker: MockMarker } };
+});
+
 beforeEach(() => {
   window.localStorage.clear();
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('CoastalPanel — reset #186 (3 colonnes vent/profondeur/carte)', () => {

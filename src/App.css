@@ -45,19 +45,6 @@
   transition: none;
 }
 
-/* Leaflet positions markers, tooltips and popups with transforms; the blanket
-   transition above makes freshly added markers fly in from the pane corner. */
-.instrument .leaflet-marker-icon,
-.instrument .leaflet-tooltip,
-.instrument .leaflet-popup {
-  transition: none;
-}
-
-/* Keep Leaflet's own zoom animation for markers when the map zooms. */
-.leaflet-zoom-anim .instrument .leaflet-marker-icon {
-  transition: transform 0.25s cubic-bezier(0, 0, 0.25, 1);
-}
-
 .wind-map-readout {
   display: flex;
   flex-direction: column;
@@ -1169,8 +1156,8 @@
   --card-accent-wind: #4dff9d;
 }
 
-.leaflet-tooltip.nav-tooltip,
-.leaflet-popup.nav-popup .leaflet-popup-content-wrapper {
+.maplibre-nav-tooltip,
+.maplibre-nav-popup .maplibregl-popup-content {
   padding: 0;
   border: 1px solid var(--card-border);
   border-radius: 10px;
@@ -1180,16 +1167,8 @@
   backdrop-filter: blur(6px);
 }
 
-.leaflet-tooltip.nav-tooltip::before {
-  display: none;
-}
-
-.leaflet-popup.nav-popup .leaflet-popup-content {
+.maplibre-nav-popup .maplibregl-popup-content {
   margin: 0;
-}
-
-.leaflet-popup.nav-popup .leaflet-popup-tip {
-  background: var(--card-bg);
 }
 
 .nav-card {
@@ -1255,15 +1234,6 @@
 .boat-marker {
   background: transparent;
   border: 0;
-}
-
-/* OpenStreetMap has no dark style, so the base tiles are inverted; seamarks stay untouched. */
-.theme-dark .osm-base-tiles {
-  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.75);
-}
-
-.theme-night .osm-base-tiles {
-  filter: invert(1) hue-rotate(180deg) brightness(0.62) contrast(0.9) saturate(0.55);
 }
 
 .boat-marker-icon {

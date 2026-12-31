@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import * as LeafletBundle from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-import '@tomickigrzegorz/leaflet-rotate';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { AISBackendState, AISSource, AISTarget, DashboardLayout, NavigationData, Position, TrackRecorderStatus, TrackSummary, UnitChangeHandler, WindData } from '../types';
 import ControlPanel from './ControlPanel';
 import RoutingPanel, { RoutingPickTarget } from './RoutingPanel';
@@ -13,26 +13,21 @@ import { RoutingRouteApi } from '../hooks/useRoutingRoute';
 import { GribApi } from '../hooks/useGrib';
 import { buildWindLattice, barbPositionKey } from '../utils/windLattice';
 import { isMapProfilingEnabled, reportMapPerformance } from '../utils/mapPerformance';
-import MapLibreSeamapSpike from './MapLibreSeamapSpike';
-import { isMapLibreSeamapSpikeEnabled } from '../utils/mapLibreSeamapSpike';
+import {
+  SEAMAP_STYLE_URL,
+  bearingErrorDegrees,
+  createSeamapTransformRequest,
+  emptyFeatureCollection,
+  getRouteCoordinates,
+  padMapBounds,
+  positionsToGeoJSON,
+  resolveMapBearing,
+  routeLineToGeoJSON,
+  speedVectorToGeoJSON
+} from '../utils/mapLibre';
+import './MapViewSimple.css';
 
-// Extend Window interface for Leaflet
-declare global {
-  interface Window {
-    L: LeafletObject;
-  }
-}
 
-// Leaflet is loaded from a CDN script without bundled typings.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type LeafletObject = any;
-
-// Issue #39 : pane dédié pour les barbes de vent — au-dessus des tuiles (z 200)
-// mais sous toutes les autres couches : tracks/vecteur/routage (overlayPane z 400),
-// bateau et AIS (markerPane z 600).
-const WIND_BARB_PANE = 'wind-barbs';
-const TOOLTIP_CLASS = 'nav-tooltip';
-const POPUP_OPTIONS = { className: 'nav-popup', closeButton: false, minWidth: 170 };
 
 export interface MapViewSimpleProps {
   data: NavigationData;
@@ -103,10 +98,7 @@ type GPSStatus = {
   lastUpdate: number | null;
 };
 
-/**
- * Marine chart with OpenStreetMap base tiles and OpenSeaMap navigation marks.
- */
-const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
+const MapViewSimple: React.FC<MapViewSimpleProps> = ({
   data,
   hideRoutingTool = false,
   hidePositionTimeLabels = false,
@@ -137,21 +129,54 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
   trackRecorder,
   size
 }) => {
-  const mapRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<LeafletObject>(null);
-  // Issue #50: layer de vent persistant + marqueurs réutilisés entre les ticks
-  // de navigation, pour qu'aucune mise à jour de position ne la reconstruise.
-  const flowLayerRef = useRef<LeafletObject>(null);
-  const barbMarkersRef = useRef<Map<string, { marker: LeafletObject; speed: number; direction: number }>>(new Map());
-  const [mapInstance, setMapInstance] = useState<LeafletObject>(null);
-  const [leafletLoaded, setLeafletLoaded] = useState<boolean>(false);
-  const [rotationAvailable, setRotationAvailable] = useState<boolean>(false);
-  const [rotationUnavailable, setRotationUnavailable] = useState<boolean>(false);
-  const [leafletError, setLeafletError] = useState<boolean>(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<any>(null);
+  const initialPositionRef = useRef<Position | null>(data.position ?? null);
+  const vesselDataRef = useRef<NavigationData>(data);
+  vesselDataRef.current = data;
+  const vesselMarkerRef = useRef<any>(null);
+  const vesselIconRef = useRef<HTMLElement | null>(null);
+  const vesselPopupRef = useRef<any>(null);
+  const vesselCleanupRef = useRef<() => void>(() => undefined);
+  const aisMarkersRef = useRef<Map<string, {
+    marker: any;
+    icon: HTMLElement;
+    target: AISTarget;
+    source: AISSource;
+    popup: any;
+    cleanup: () => void;
+  }>>(new Map());
+  const windMarkersRef = useRef<Map<string, {
+    marker: any;
+    element: HTMLElement;
+    barb: HTMLElement;
+    wind: WindData;
+    speed: number;
+    direction: number;
+    cleanup: () => void;
+  }>>(new Map());
+  const routeMarkersRef = useRef<Array<{ marker: any; cleanup: () => void }>>([]);
+  const trackPositionsRef = useRef<Position[]>([]);
+  const lastBearingRef = useRef<number | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [fatalError, setFatalError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
+  const [mapBearing, setMapBearing] = useState(0);
   const [mapOrientation, setMapOrientation] = useState<MapOrientation>('north');
   const [activeMapTool, setActiveMapTool] = useState<MapToolPanel>(null);
   const [showWindLayer, setShowWindLayer] = useState(true);
   const [followVessel, setFollowVessel] = useState(true);
+  const followVesselRef = useRef(true);
+  const [visibleTrackId, setVisibleTrackId] = useState<string | null>(null);
+  const [savedTrackError, setSavedTrackError] = useState<string | null>(null);
+
+  const setFollowVesselEnabled = useCallback((enabled: boolean) => {
+    followVesselRef.current = enabled;
+    setFollowVessel(enabled);
+  }, []);
+
   // Live elapsed time for the REC badge while the backend records the track.
   const isTrackRecording = Boolean(trackRecorder?.status?.recording);
   const [recordingNow, setRecordingNow] = useState<number>(() => Date.now());
@@ -161,11 +186,10 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
     const timerId = window.setInterval(() => setRecordingNow(Date.now()), 1000);
     return () => window.clearInterval(timerId);
   }, [isTrackRecording]);
+
   const canOpenSettings = Boolean(
     layout && gpsStatus && onThemeChange && onUnitChange && onToggleGPSConnection
   );
-  const aisMarkersRef = useRef<Map<string, LeafletObject>>(new Map());
-  const lastBearingRef = useRef<number | null>(null);
   const visibleAISTargets = useMemo(() => aisTargets.filter(target =>
     Number.isFinite(target.latitude) && Number.isFinite(target.longitude) &&
     target.latitude >= -90 && target.latitude <= 90 &&
@@ -176,511 +200,550 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
       .map(target => target.attribution)
       .filter((credit): credit is string => Boolean(credit))
   )), [visibleAISTargets]);
-  
-  // Load Leaflet library
-  useEffect(() => {
-    // Leaflet and the rotation plugin are bundled with the app, so the chart
-    // works fully offline; tiles are served by the navigation backend.
-    window.L = LeafletBundle;
-    setLeafletLoaded(true);
-    if (window.L?.Map?.prototype?.setBearing) {
-      setRotationAvailable(true);
-    } else {
-      setRotationUnavailable(true);
-    }
+
+  const hideTooltip = useCallback(() => {
+    const tooltip = tooltipRef.current;
+    if (!tooltip) return;
+    tooltip.style.display = 'none';
+    tooltip.innerHTML = '';
   }, []);
 
-  // Initialize map when Leaflet is ready
-  useEffect(() => {
-    if (!leafletLoaded || (!rotationAvailable && !rotationUnavailable) || !mapRef.current || !window.L || leafletError || !data.position) return;
-    
-    const L = window.L;
-    
-    try {
-      // Check if map already exists
-      if (!mapInstanceRef.current) {
-        const map = L.map(mapRef.current, {
-          center: [data.position.latitude, data.position.longitude],
-          zoom: 15,
-          zoomControl: true,
-          attributionControl: true,
-          rotate: rotationAvailable,
-          dragRotate: false,
-          shiftKeyRotate: false,
-          touchRotate: false
-        });
-        
-        const baseLayer = createTileLayer(L, 'osm', {
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-          className: 'osm-base-tiles',
-          maxZoom: 19,
-          keepBuffer: 2,
-          updateWhenIdle: true,
-          updateWhenZooming: false
-        }).addTo(map);
-        const seamarkLayer = createTileLayer(L, 'seamark', {
-          attribution: '&copy; <a href="https://www.openseamap.org/">OpenSeaMap</a> contributors',
-          maxZoom: 18,
-          // OpenSeaMap renders almost no marks below ~z12; request z12 tiles and
-          // scale them down so marks stay visible on wide views.
-          minZoom: 9,
-          minNativeZoom: 12,
-          opacity: 0.9,
-          keepBuffer: 2,
-          updateWhenIdle: true,
-          updateWhenZooming: false
-        }).addTo(map);
+  const positionTooltip = useCallback((event: MouseEvent) => {
+    const tooltip = tooltipRef.current;
+    const overlay = overlayRef.current;
+    if (!tooltip || !overlay) return;
+    const rect = overlay.getBoundingClientRect();
+    const x = Math.min(
+      Math.max(8, event.clientX - rect.left + 12),
+      Math.max(8, rect.width - tooltip.offsetWidth - 8)
+    );
+    const y = Math.min(
+      Math.max(8, event.clientY - rect.top - tooltip.offsetHeight - 12),
+      Math.max(8, rect.height - tooltip.offsetHeight - 8)
+    );
+    tooltip.style.left = `${x}px`;
+    tooltip.style.top = `${y}px`;
+  }, []);
 
-        L.control.layers(
-          { 'Fond OSM': baseLayer },
-          { 'Seamarks & navigation aids': seamarkLayer },
-          { collapsed: true, position: 'topright' }
-        ).addTo(map);
-        L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
-        // Issue #39 : les barbes de vent passent derrière tracks, routage, bateau et AIS.
-        const windBarbPane = map.createPane(WIND_BARB_PANE);
-        windBarbPane.style.zIndex = '350';
-        const trackLine = L.polyline([], {
-          color: '#19d3c5',
-          weight: 4,
-          opacity: 0.9,
-          lineCap: 'round',
-          lineJoin: 'round'
-        }).addTo(map);
-        
-        const heading = data.compass?.heading ?? data.compass?.cog ?? 0;
-        const boatIcon = createBoatIcon(L, heading);
-        const marker = L.marker([data.position.latitude, data.position.longitude], {
-          icon: boatIcon,
-          title: `Vessel · ${getHeadingSource(data.compass?.heading)} ${heading.toFixed(0)}°`,
-          zIndexOffset: 1000,
-          rotateWithView: true
-        }).addTo(map);
-        
-        marker.bindPopup(getVesselPopup(data.position), POPUP_OPTIONS);
-        marker.bindTooltip(getVesselTooltip(data), {
-          direction: 'top',
-          offset: [0, -14],
-          opacity: 1,
-          className: TOOLTIP_CLASS
-        });
-        
-        const instance = {
-          map,
-          marker,
-          trackLine,
-          lastTrackPosition: null as Position | null
-        };
-        mapInstanceRef.current = instance;
-        setMapInstance(instance);
-      } else {
-        const instance = mapInstanceRef.current;
-        const boatPosition = L.latLng(data.position.latitude, data.position.longitude);
+  const showTooltip = useCallback((html: string, event: MouseEvent) => {
+    const tooltip = tooltipRef.current;
+    if (!tooltip) return;
+    tooltip.innerHTML = html;
+    tooltip.style.display = 'block';
+    positionTooltip(event);
+  }, [positionTooltip]);
 
-        instance.marker.setLatLng(boatPosition);
-        instance.marker.setPopupContent(getVesselPopup(data.position));
-      }
-    } catch (error) {
-      console.error('Map error:', error);
-      if (!mapInstanceRef.current) setLeafletError(true);
+  const bindMarkerInteractions = useCallback((
+    marker: any,
+    element: HTMLElement,
+    getTooltip: () => string,
+    getPopup?: () => string
+  ) => {
+    let popup: any = null;
+    if (getPopup) {
+      popup = new maplibregl.Popup({
+        closeButton: false,
+        className: 'nav-popup maplibre-nav-popup',
+        maxWidth: '320px'
+      }).setHTML(getPopup());
+      marker.setPopup(popup);
     }
-  }, [leafletLoaded, rotationAvailable, rotationUnavailable, data, leafletError]);
-
-  // Dragging the map (user action only) stops following the vessel until "center" is clicked.
-  useEffect(() => {
-    if (!mapInstance) return;
-    const stopFollowing = () => setFollowVessel(false);
-    mapInstance.map.on('dragstart', stopFollowing);
-    return () => {
-      mapInstance.map.off('dragstart', stopFollowing);
+    const onEnter = (event: MouseEvent) => showTooltip(getTooltip(), event);
+    const onMove = (event: MouseEvent) => positionTooltip(event);
+    const onLeave = () => hideTooltip();
+    element.addEventListener('mouseenter', onEnter);
+    element.addEventListener('mousemove', onMove);
+    element.addEventListener('mouseleave', onLeave);
+    return {
+      popup,
+      cleanup: () => {
+        element.removeEventListener('mouseenter', onEnter);
+        element.removeEventListener('mousemove', onMove);
+        element.removeEventListener('mouseleave', onLeave);
+        hideTooltip();
+      }
     };
-  }, [mapInstance]);
+  }, [hideTooltip, positionTooltip, showTooltip]);
 
-  // #174 : la carte doit occuper l'espace libre — Leaflet doit être informé
-  // des changements de taille du conteneur (changement de vue HELM/COASTAL ->
-  // OVERVIEW/ROUTING, resize fenêtre), sinon des zones grises restent vides.
   useEffect(() => {
-    if (!mapInstance || !mapRef.current || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      mapInstance.map.invalidateSize();
-    });
-    observer.observe(mapRef.current);
-    return () => observer.disconnect();
-  }, [mapInstance]);
+    let cancelled = false;
+    let observer: ResizeObserver | null = null;
+    let mapLoaded = false;
 
-  // #174 : défensif — l'outil routing carte ne doit jamais rester ouvert quand
-  // le routing vit dans le cartouche (vues OVERVIEW/ROUTING).
+    const initialize = async () => {
+      try {
+        let style: any = SEAMAP_STYLE_URL;
+        try {
+          const response = await fetch(SEAMAP_STYLE_URL, { cache: 'no-store' });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          style = await response.json();
+        } catch (styleError) {
+          if (!cancelled) setWarning(`Style Seamap rechargé depuis l’URL directe : ${errorMessage(styleError)}`);
+        }
+        if (cancelled || !containerRef.current) return;
+
+        const initialPosition = initialPositionRef.current;
+        const map = new maplibregl.Map({
+          container: containerRef.current,
+          style,
+          center: initialPosition ? [initialPosition.longitude, initialPosition.latitude] : [3.05, 42.65],
+          zoom: initialPosition ? 15 : 11,
+          attributionControl: true,
+          transformRequest: createSeamapTransformRequest(true),
+          fadeDuration: 0
+        });
+        mapRef.current = map;
+        map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
+        map.addControl(new maplibregl.ScaleControl({ maxWidth: 100, unit: 'metric' }), 'bottom-left');
+
+        map.on('load', () => {
+          if (cancelled) return;
+          mapLoaded = true;
+          map.addSource('nav-track', { type: 'geojson', data: positionsToGeoJSON([]) });
+          map.addLayer({
+            id: 'nav-track-line',
+            type: 'line',
+            source: 'nav-track',
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': '#19d3c5', 'line-width': 4, 'line-opacity': 0.9 }
+          });
+          map.addSource('nav-route', { type: 'geojson', data: routeLineToGeoJSON(null) });
+          map.addLayer({
+            id: 'nav-route-sail-line',
+            type: 'line',
+            source: 'nav-route',
+            filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'motor'], false], ['==', ['get', 'found'], true]],
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': '#a78bfa', 'line-width': 3, 'line-opacity': 0.95 }
+          });
+          map.addLayer({
+            id: 'nav-route-motor-line',
+            type: 'line',
+            source: 'nav-route',
+            filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'motor'], true]],
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': '#f5a623', 'line-width': 3, 'line-opacity': 0.95, 'line-dasharray': [4, 5] }
+          });
+          map.addLayer({
+            id: 'nav-route-fallback-line',
+            type: 'line',
+            source: 'nav-route',
+            filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'found'], false]],
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': '#a78bfa', 'line-width': 3, 'line-opacity': 0.95, 'line-dasharray': [5, 6] }
+          });
+          map.addSource('nav-speed-vector', { type: 'geojson', data: speedVectorToGeoJSON(vesselDataRef.current) });
+          map.addLayer({
+            id: 'nav-speed-vector-line',
+            type: 'line',
+            source: 'nav-speed-vector',
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': '#123b66', 'line-width': 4, 'line-opacity': 0.95 }
+          });
+          map.addSource('nav-saved-track', { type: 'geojson', data: emptyFeatureCollection() });
+          map.addLayer({
+            id: 'nav-saved-track-line',
+            type: 'line',
+            source: 'nav-saved-track',
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': '#f4f8fb', 'line-width': 2, 'line-opacity': 0.85, 'line-dasharray': [2, 4] }
+          });
+          setMapReady(true);
+          setFatalError(null);
+        });
+        map.on('rotate', () => setMapBearing(map.getBearing()));
+        map.on('dragstart', () => setFollowVesselEnabled(false));
+        map.on('error', (event: any) => {
+          const message = event?.error?.message ?? 'Erreur MapLibre';
+          if (message.includes('/assets/sprites/basics')) return;
+          if (!cancelled) {
+            if (mapLoaded) setWarning(message);
+            else setFatalError(message);
+          }
+        });
+
+        if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+          observer = new ResizeObserver(() => map.resize());
+          observer.observe(containerRef.current);
+        }
+      } catch (initError) {
+        if (!cancelled) setFatalError(errorMessage(initError));
+      }
+    };
+
+    void initialize();
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+      vesselCleanupRef.current();
+      vesselMarkerRef.current?.remove();
+      vesselMarkerRef.current = null;
+      vesselIconRef.current = null;
+      vesselPopupRef.current = null;
+      for (const entry of aisMarkersRef.current.values()) {
+        entry.cleanup();
+        entry.marker.remove();
+      }
+      aisMarkersRef.current.clear();
+      for (const entry of windMarkersRef.current.values()) {
+        entry.cleanup();
+        entry.marker.remove();
+      }
+      windMarkersRef.current.clear();
+      for (const entry of routeMarkersRef.current) {
+        entry.cleanup();
+        entry.marker.remove();
+      }
+      routeMarkersRef.current = [];
+      hideTooltip();
+      mapRef.current?.remove();
+      mapRef.current = null;
+    };
+  }, [bindMarkerInteractions, hideTooltip, setFollowVesselEnabled]);
+
   useEffect(() => {
     if (!hideRoutingTool) return;
     setActiveMapTool(current => (current === 'routing' ? null : current));
   }, [hideRoutingTool]);
 
-  // Routage (issue #15) : transmet les clics carte au panneau de saisie quand un
-  // point (depart ou arrivee) est en cours de selection. Le panneau se rouvre
-  // automatiquement une fois le point choisi.
   useEffect(() => {
-    if (!mapInstance || !routingPickTarget || !onRoutingMapPick) return;
-    // leaflet-rotate exposes latlng as a plain object {lat, lng}, while stock
-    // Leaflet provides LatLng instances with lat()/lng() methods: support both.
-    const handleRoutingPick = (event: { latlng: { lat: number | (() => number); lng: number | (() => number) } }) => {
-      const toNumber = (value: number | (() => number)): number =>
-        typeof value === 'function' ? value() : value;
-      onRoutingMapPick({ latitude: toNumber(event.latlng.lat), longitude: toNumber(event.latlng.lng) });
+    if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+    if (!data.position) {
+      vesselCleanupRef.current();
+      vesselMarkerRef.current?.remove();
+      vesselMarkerRef.current = null;
+      vesselIconRef.current = null;
+      vesselPopupRef.current = null;
+      return;
+    }
+
+    const lngLat: [number, number] = [data.position.longitude, data.position.latitude];
+    const heading = data.compass?.heading ?? data.compass?.cog ?? 0;
+    if (!vesselMarkerRef.current) {
+      const element = makeBoatElement(heading);
+      element.style.zIndex = '1000';
+      vesselIconRef.current = element.querySelector<HTMLElement>('.boat-marker-icon');
+      const marker = new maplibregl.Marker({ element, anchor: 'center' })
+        .setLngLat(lngLat)
+        .addTo(map);
+      vesselMarkerRef.current = marker;
+      const binding = bindMarkerInteractions(
+        marker,
+        element,
+        () => getVesselTooltip(vesselDataRef.current),
+        () => {
+          const position = vesselDataRef.current.position;
+          return position ? getVesselPopup(position) : '';
+        }
+      );
+      vesselPopupRef.current = binding.popup;
+      vesselCleanupRef.current = binding.cleanup;
+    } else {
+      vesselMarkerRef.current.setLngLat(lngLat);
+    }
+    if (vesselIconRef.current) {
+      vesselIconRef.current.style.transform = `rotate(${heading - mapBearing}deg)`;
+    }
+    vesselMarkerRef.current.getElement().setAttribute(
+      'aria-label',
+      `Vessel · ${getHeadingSource(data.compass?.heading)} ${heading.toFixed(0)}°`
+    );
+    vesselPopupRef.current?.setHTML(getVesselPopup(data.position));
+  }, [mapReady, data, mapBearing, bindMarkerInteractions]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+
+    const visible = showAIS ? visibleAISTargets : [];
+    const visibleKeys = new Set(visible.map(target => String(target.mmsi)));
+    for (const [key, entry] of aisMarkersRef.current) {
+      if (!visibleKeys.has(key)) {
+        entry.cleanup();
+        entry.marker.remove();
+        aisMarkersRef.current.delete(key);
+      }
+    }
+
+    for (const target of visible) {
+      const key = String(target.mmsi);
+      const lngLat: [number, number] = [target.longitude, target.latitude];
+      const heading = target.heading ?? target.cog ?? 0;
+      const targetSource = target.source ?? aisSource;
+      const existing = aisMarkersRef.current.get(key);
+      if (existing) {
+        existing.target = target;
+        existing.source = targetSource;
+        existing.marker.setLngLat(lngLat);
+        existing.icon.style.transform = `rotate(${heading - mapBearing}deg)`;
+        existing.popup?.setHTML(getAISTargetPopup(target, targetSource));
+        existing.marker.getElement().setAttribute('aria-label', `${target.name ?? 'AIS target'} · MMSI ${target.mmsi}`);
+        continue;
+      }
+      const element = makeAisElement(target);
+      const icon = element.querySelector<HTMLElement>('.ais-vessel-marker-icon');
+      if (!icon) continue;
+      const marker = new maplibregl.Marker({ element, anchor: 'center' })
+        .setLngLat(lngLat)
+        .addTo(map);
+      const entry = {
+        marker,
+        icon,
+        target,
+        source: targetSource,
+        popup: null as any,
+        cleanup: () => undefined
+      };
+      const binding = bindMarkerInteractions(
+        marker,
+        element,
+        () => getAISTargetTooltip(entry.target, entry.source),
+        () => getAISTargetPopup(entry.target, entry.source)
+      );
+      entry.popup = binding.popup;
+      entry.cleanup = binding.cleanup;
+      aisMarkersRef.current.set(key, entry);
+    }
+  }, [mapReady, visibleAISTargets, showAIS, aisSource, mapBearing, bindMarkerInteractions]);
+
+  useEffect(() => {
+    if (!mapReady || !data.position) return;
+    const positions = trackPositionsRef.current;
+    const previous = positions[positions.length - 1];
+    if (!previous || previous.latitude !== data.position.latitude || previous.longitude !== data.position.longitude) {
+      positions.push(data.position);
+    }
+    const source = mapRef.current?.getSource('nav-track');
+    source?.setData(positionsToGeoJSON(positions));
+  }, [mapReady, data.position]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const result = routingRoute?.route;
+    map.getSource('nav-route')?.setData(routeLineToGeoJSON(result));
+    for (const entry of routeMarkersRef.current) {
+      entry.cleanup();
+      entry.marker.remove();
+    }
+    routeMarkersRef.current = [];
+    const coordinates = getRouteCoordinates(result);
+    const addEndpoint = (role: 'departure' | 'destination', coordinate: [number, number]) => {
+      const element = makeRouteEndpointElement(role);
+      const marker = new maplibregl.Marker({ element, anchor: 'center' })
+        .setLngLat(coordinate)
+        .addTo(map);
+      const binding = bindMarkerInteractions(
+        marker,
+        element,
+        () => role === 'departure' ? 'Departure' : 'Destination'
+      );
+      routeMarkersRef.current.push({ marker, cleanup: binding.cleanup });
+    };
+    if (coordinates.length > 0) addEndpoint('departure', coordinates[0]);
+    if (coordinates.length > 1) addEndpoint('destination', coordinates[coordinates.length - 1]);
+  }, [mapReady, routingRoute?.route, bindMarkerInteractions]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    mapRef.current?.getSource('nav-speed-vector')?.setData(speedVectorToGeoJSON(data));
+  }, [mapReady, data]);
+
+  useEffect(() => {
+    if (!mapReady || !followVessel || !followVesselRef.current || !data.position) return;
+    const map = mapRef.current;
+    if (!map || map.isMoving()) return;
+    const center = map.getCenter();
+    if (Math.abs(center.lng - data.position.longitude) > 1e-7 || Math.abs(center.lat - data.position.latitude) > 1e-7) {
+      map.jumpTo({ center: [data.position.longitude, data.position.latitude] });
+    }
+  }, [mapReady, followVessel, data.position]);
+
+  useEffect(() => {
+    if (!mapReady || !data.position) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const bearing = resolveMapBearing(
+      mapOrientation,
+      data.compass?.heading,
+      data.compass?.cog,
+      lastBearingRef.current ?? 0
+    );
+    lastBearingRef.current = bearing;
+    if (bearingErrorDegrees(bearing, map.getBearing()) > 0.01) {
+      map.jumpTo({ bearing });
+    }
+  }, [mapReady, mapOrientation, data.position, data.compass?.heading, data.compass?.cog]);
+
+  useEffect(() => {
+    if (!mapReady || !routingPickTarget || !onRoutingMapPick) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const handleClick = (event: any) => {
+      onRoutingMapPick({ latitude: event.lngLat.lat, longitude: event.lngLat.lng });
       if (!hideRoutingTool) setActiveMapTool('routing');
     };
-    mapInstance.map.on('click', handleRoutingPick);
-    const container = mapInstance.map.getContainer() as HTMLElement;
-    container.style.cursor = 'crosshair';
+    const canvas = map.getCanvas() as HTMLCanvasElement;
+    map.on('click', handleClick);
+    canvas.style.cursor = 'crosshair';
     return () => {
-      mapInstance.map.off('click', handleRoutingPick);
-      container.style.cursor = '';
+      map.off('click', handleClick);
+      canvas.style.cursor = '';
     };
-  }, [mapInstance, routingPickTarget, onRoutingMapPick, hideRoutingTool]);
-
-  // Route calculée (issue #17) : LineString GeoJSON (ou meilleure progression
-  // si found=false) + marqueurs départ/arrivée, sur une couche dédiée.
-  useEffect(() => {
-    if (!mapInstance || !leafletLoaded || leafletError || !window.L) return;
-    const L = window.L;
-    const map = mapInstance.map;
-    if (!mapInstance.routingLayer) mapInstance.routingLayer = L.layerGroup().addTo(map);
-    mapInstance.routingLayer.clearLayers();
-    const result = routingRoute?.route;
-    if (!result) return;
-    // GeoJSON : LineString [lon, lat] ; found=false : coords moteur [lat, lon].
-    const latlngs: Array<[number, number]> = result.found && result.geojson
-      ? result.geojson.features[0]?.geometry.coordinates.map(([lon, lat]) => [lat, lon]) ?? []
-      : result.coords;
-    if (latlngs.length < 2) return;
-    // B1 (#133) : tronçons moteur (relais sous le seuil de vitesse voile)
-    // dessinés en trait distinct — segments consécutifs de même mode regroupés
-    // (une polyline par run). Flags par point (convention #123) : tronçon i =
-    // motorFlags[i+1] ; par tronçon : motorFlags[i]. Sans flags : trace unique.
-    const motorFlags = result.motorFlags;
-    const segmentMotor = (i: number): boolean => {
-      if (!Array.isArray(motorFlags)) return false;
-      if (motorFlags.length === latlngs.length) return Boolean(motorFlags[i + 1]);
-      if (motorFlags.length === latlngs.length - 1) return Boolean(motorFlags[i]);
-      return false;
-    };
-    const hasMotor = result.found && Array.isArray(motorFlags)
-      && motorFlags.slice(1).some(flag => flag);
-    if (result.found && hasMotor) {
-      let runStart = 0;
-      for (let i = 0; i <= latlngs.length - 2; i += 1) {
-        const modeChange = i === latlngs.length - 2 || segmentMotor(i) !== segmentMotor(i + 1);
-        if (!modeChange) continue;
-        const run = latlngs.slice(runStart, i + 2);
-        const motor = segmentMotor(runStart);
-        L.polyline(run, {
-          color: motor ? '#f5a623' : '#a78bfa',
-          weight: 3,
-          opacity: 0.95,
-          lineCap: 'round',
-          lineJoin: 'round',
-          dashArray: motor ? '4 5' : undefined
-        }).addTo(mapInstance.routingLayer);
-        runStart = i + 1;
-      }
-    } else {
-      L.polyline(latlngs, {
-        color: '#a78bfa',
-        weight: 3,
-        opacity: 0.95,
-        lineCap: 'round',
-        lineJoin: 'round',
-        dashArray: result.found ? undefined : '5 6'
-      }).addTo(mapInstance.routingLayer);
-    }
-    L.circleMarker(latlngs[0], {
-      radius: 5,
-      color: '#a78bfa',
-      weight: 2,
-      fillColor: '#102532',
-      fillOpacity: 1
-    }).bindTooltip('Departure', { className: TOOLTIP_CLASS, direction: 'top' }).addTo(mapInstance.routingLayer);
-    L.circleMarker(latlngs[latlngs.length - 1], {
-      radius: 5,
-      color: '#a78bfa',
-      weight: 2,
-      fillColor: '#a78bfa',
-      fillOpacity: 1
-    }).bindTooltip('Destination', { className: TOOLTIP_CLASS, direction: 'top' }).addTo(mapInstance.routingLayer);
-  }, [mapInstance, leafletLoaded, leafletError, routingRoute?.route]);
+  }, [mapReady, routingPickTarget, onRoutingMapPick, hideRoutingTool]);
 
   useEffect(() => {
-    if (!mapInstance || !followVessel || !data.position) return;
-    mapInstance.map.setView([data.position.latitude, data.position.longitude], mapInstance.map.getZoom(), { animate: false });
-  }, [mapInstance, followVessel, data.position]);
-
-  useEffect(() => {
-    if (!mapInstance || !rotationAvailable || !leafletLoaded || leafletError || !data.position) return;
-
-    const heading = data.compass?.heading ?? data.compass?.cog ?? null;
-    const course = data.compass?.cog ?? data.compass?.heading ?? null;
-    const selectedBearing = mapOrientation === 'heading'
-      ? heading
-      : mapOrientation === 'course'
-        ? course
-        : 0;
-
-    // Keep the last known bearing while the boat has no heading/course (e.g. stopped) instead of snapping back to north.
-    if (selectedBearing === null) {
-      if (lastBearingRef.current === null || mapOrientation === 'north') return;
-    } else {
-      lastBearingRef.current = (360 - selectedBearing) % 360;
-    }
-
-    mapInstance.map.setBearing(lastBearingRef.current ?? 0);
-  }, [mapInstance, rotationAvailable, leafletLoaded, leafletError, mapOrientation, data.position, data.compass?.heading, data.compass?.cog]);
-
-  useEffect(() => {
-    if (!mapInstance || !leafletLoaded || leafletError || !window.L) return;
-
-    const position = data.position;
-    const previous = mapInstance.lastTrackPosition as Position | null;
-    if (position && (position.latitude !== previous?.latitude || position.longitude !== previous?.longitude)) {
-      mapInstance.trackLine.addLatLng([position.latitude, position.longitude]);
-      mapInstance.lastTrackPosition = position;
-    }
-  }, [mapInstance, leafletLoaded, leafletError, data.position]);
-
-  useEffect(() => () => {
-    mapInstanceRef.current?.map.remove();
-    mapInstanceRef.current = null;
-    aisMarkersRef.current.clear();
-  }, []);
-
-  // Update vectors when data changes
-  useEffect(() => {
-    if (!mapInstance || !leafletLoaded || leafletError || !window.L || !data.position) return;
-    
-    const L = window.L;
-    const map = mapInstance.map;
-    const lat = data.position.latitude;
-    const lng = data.position.longitude;
-    
-    // Clear old vectors
-    if (mapInstance.sogLine && map.hasLayer(mapInstance.sogLine)) map.removeLayer(mapInstance.sogLine);
-    if (mapInstance.speedLine && map.hasLayer(mapInstance.speedLine)) map.removeLayer(mapInstance.speedLine);
-    if (mapInstance.windLine && map.hasLayer(mapInstance.windLine)) map.removeLayer(mapInstance.windLine);
-    
-    const course = data.compass?.cog ?? data.compass?.heading;
-    const speedKnots = data.speed?.sog ?? data.speed?.speed;
-    if (course !== null && course !== undefined && speedKnots !== null && speedKnots !== undefined && speedKnots > 0) {
-      const courseRad = course * Math.PI / 180;
-      const distanceDegrees = (speedKnots * 1852 / 4) / 111320;
-      const endLat = lat + Math.cos(courseRad) * distanceDegrees;
-      const endLng = lng + Math.sin(courseRad) * distanceDegrees / Math.cos(lat * Math.PI / 180);
-      mapInstance.speedLine = L.polyline([[lat, lng], [endLat, endLng]], {
-        color: '#123b66',
-        weight: 4,
-        opacity: 0.95,
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(map);
-    }
-    
-    // Update marker
-    if (mapInstance.marker) {
-      mapInstance.marker.setLatLng([lat, lng]);
-      const heading = data.compass?.heading ?? data.compass?.cog ?? 0;
-      mapInstance.marker.setIcon(createBoatIcon(L, heading));
-      mapInstance.marker.options.title = `Vessel · ${getHeadingSource(data.compass?.heading)} ${heading.toFixed(0)}°`;
-      mapInstance.marker.setPopupContent(getVesselPopup(data.position));
-      mapInstance.marker.setTooltipContent(getVesselTooltip(data));
-    }
-  }, [mapInstance, leafletLoaded, leafletError, data]);
-
-  useEffect(() => {
-    if (!mapInstance || !leafletLoaded || leafletError || !window.L) return;
-    const L = window.L;
-    const map = mapInstance.map;
-    if (!mapInstance.aisLayer) mapInstance.aisLayer = L.layerGroup().addTo(map);
-
-    const visibleTargets = showAIS ? visibleAISTargets : [];
-    const visibleMmsi = new Set(visibleTargets.map(target => target.mmsi));
-
-    for (const [mmsi, marker] of aisMarkersRef.current) {
-      if (!visibleMmsi.has(mmsi)) {
-        mapInstance.aisLayer.removeLayer(marker);
-        aisMarkersRef.current.delete(mmsi);
-      }
-    }
-
-    for (const target of visibleTargets) {
-      const position: [number, number] = [target.latitude, target.longitude];
-      const marker = aisMarkersRef.current.get(target.mmsi);
-      if (marker) {
-        const previous = marker.aisTarget as AISTarget;
-        if (previous.latitude !== target.latitude || previous.longitude !== target.longitude) {
-          marker.setLatLng(position);
-        }
-        if (previous.cog !== target.cog || previous.heading !== target.heading) {
-          marker.setIcon(createAisIcon(L, target));
-        }
-        if (previous.name !== target.name || previous.sog !== target.sog || previous.updatedAt !== target.updatedAt
-          || previous.source !== target.source || previous.positionAt !== target.positionAt
-          || previous.upstreamSource !== target.upstreamSource || previous.license !== target.license
-          || previous.attribution !== target.attribution) {
-          const targetSource = target.source ?? aisSource;
-          marker.setTooltipContent(getAISTargetTooltip(target, targetSource));
-          marker.setPopupContent(getAISTargetPopup(target, targetSource));
-          marker.options.title = `${target.name ?? 'AIS target'} · MMSI ${target.mmsi}`;
-        }
-        marker.aisTarget = target;
-      } else {
-        const newMarker = L.marker(position, {
-          icon: createAisIcon(L, target),
-          title: `${target.name ?? 'AIS target'} · MMSI ${target.mmsi}`,
-          zIndexOffset: 600,
-          rotateWithView: true
-        });
-        const targetSource = target.source ?? aisSource;
-        newMarker.bindTooltip(getAISTargetTooltip(target, targetSource), {
-          direction: 'top',
-          sticky: true,
-          opacity: 1,
-          className: TOOLTIP_CLASS
-        });
-        newMarker.bindPopup(getAISTargetPopup(target, targetSource), POPUP_OPTIONS);
-        newMarker.aisTarget = target;
-        newMarker.addTo(mapInstance.aisLayer);
-        aisMarkersRef.current.set(target.mmsi, newMarker);
-      }
-    }
-  }, [mapInstance, leafletLoaded, leafletError, visibleAISTargets, showAIS, aisSource]);
-
-  useEffect(() => {
-    if (!mapInstance || !leafletLoaded || leafletError || !onWindGridRequest) return;
-
-    const map = mapInstance.map;
+    if (!mapReady || !onWindGridRequest) return;
+    const map = mapRef.current;
+    if (!map) return;
     let debounceId: number | undefined;
     const requestVisibleGrid = () => {
       if (debounceId !== undefined) window.clearTimeout(debounceId);
       debounceId = window.setTimeout(() => {
-        // The lattice is anchored to geographic coordinates so cached points stay valid when panning.
+        const bounds = map.getBounds();
         const zoom = map.getZoom();
-        const visible = buildWindLattice(map.getBounds().pad(0.1), zoom);
-        // Light prefetch only: the coarser zoom-1 lattice tripled the request volume
-        // for little UX gain, which triggered Open-Meteo rate limits (#36).
-        const prefetch = [
-          ...buildWindLattice(map.getBounds().pad(0.2), zoom)
-        ];
+        const visible = buildWindLattice(padMapBounds(bounds, 0.1), zoom);
+        const prefetch = [...buildWindLattice(padMapBounds(bounds, 0.2), zoom)];
         onWindGridRequest(visible, prefetch);
       }, 350);
     };
-
     requestVisibleGrid();
-    map.on('moveend zoomend resize', requestVisibleGrid);
-
+    map.on('moveend', requestVisibleGrid);
+    map.on('zoomend', requestVisibleGrid);
+    map.on('resize', requestVisibleGrid);
     return () => {
       if (debounceId !== undefined) window.clearTimeout(debounceId);
-      map.off('moveend zoomend resize', requestVisibleGrid);
+      map.off('moveend', requestVisibleGrid);
+      map.off('zoomend', requestVisibleGrid);
+      map.off('resize', requestVisibleGrid);
     };
-  }, [mapInstance, leafletLoaded, leafletError, onWindGridRequest]);
+  }, [mapReady, onWindGridRequest]);
 
-  // Issue #50 : le cycle de vie du layer est découplé des mises à jour de
-  // windGrid — le layer et ses marqueurs survivent aux ticks de navigation,
-  // donc plus aucun clignotement quand la position du bateau change.
   useEffect(() => {
-    if (!showWindLayer || !mapInstance || !leafletLoaded || leafletError || !window.L) return;
-
-    const L = window.L;
-    const map = mapInstance.map;
-    const flowLayer = L.layerGroup().addTo(map);
-    flowLayerRef.current = flowLayer;
-    barbMarkersRef.current = new Map();
-
-    return () => {
-      flowLayerRef.current = null;
-      barbMarkersRef.current = new Map();
-      map.removeLayer(flowLayer);
-    };
-  }, [mapInstance, leafletLoaded, leafletError, showWindLayer]);
-
-  // Issue #50 : rendu incrémental — marqueurs indexés par position géographique
-  // et réutilisés ; seules les prévisions réellement changées mettent à jour
-  // l'icône et le tooltip, les nouveaux points sont ajoutés, les obsolètes
-  // retirés. Un nouvel array windGrid à contenu identique ne redessine rien.
-  useEffect(() => {
-    if (!showWindLayer || !mapInstance || !leafletLoaded || leafletError || !window.L || data.windGrid.length === 0) return;
+    if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const markers = windMarkersRef.current;
+    if (!showWindLayer || data.windGrid.length === 0) {
+      for (const entry of markers.values()) {
+        entry.cleanup();
+        entry.marker.remove();
+      }
+      markers.clear();
+      if (containerRef.current) containerRef.current.dataset.windBarbsCount = '0';
+      return;
+    }
 
     const syncStartedAt = isMapProfilingEnabled() ? performance.now() : 0;
-    const L = window.L;
-    const map = mapInstance.map;
-    const flowLayer = flowLayerRef.current;
-    if (!flowLayer) return;
-
-    const barbMarkers = barbMarkersRef.current;
-    const barbKey = barbPositionKey;
-    const makeBarbIcon = (wind: WindData) => L.divIcon({
-      className: 'wind-map-barb-icon',
-      html: `<svg class="wind-map-barb" viewBox="0 0 48 48" aria-hidden="true" style="transform:rotate(${wind.direction}deg)">${getWindBarbSvg(wind.speed)}</svg>`,
-      iconSize: [32, 32],
-      iconAnchor: [16, 16]
-    });
-
     const seen = new Set<string>();
     let added = 0;
     let updated = 0;
     let removed = 0;
     for (const point of data.windGrid) {
-      const key = barbKey(point);
+      const key = barbPositionKey(point);
       seen.add(key);
-      const existing = barbMarkers.get(key);
+      const existing = markers.get(key);
       if (existing) {
         if (existing.speed !== point.wind.speed || existing.direction !== point.wind.direction) {
-          existing.marker.setIcon(makeBarbIcon(point.wind));
-          existing.marker.setTooltipContent(getWindTooltip(point.wind));
+          const fresh = makeWindElement(point.wind);
+          existing.element.innerHTML = fresh.innerHTML;
+          existing.barb = existing.element.querySelector<HTMLElement>('.wind-map-barb') as HTMLElement;
+          existing.wind = point.wind;
           existing.speed = point.wind.speed;
           existing.direction = point.wind.direction;
           updated += 1;
         }
         continue;
       }
-      const direction = getWindDirectionText(point.wind.direction);
-      const marker = L.marker([point.position.latitude, point.position.longitude], {
-        icon: makeBarbIcon(point.wind),
-        pane: WIND_BARB_PANE,
-        rotateWithView: true,
-        title: `Wind from ${direction}, ${point.wind.speed.toFixed(1)} knots`
-      })
-        .bindTooltip(getWindTooltip(point.wind), { direction: 'top', sticky: true, opacity: 1, className: TOOLTIP_CLASS })
-        .addTo(flowLayer);
-      barbMarkers.set(key, { marker, speed: point.wind.speed, direction: point.wind.direction });
+      const element = makeWindElement(point.wind);
+      const barb = element.querySelector<HTMLElement>('.wind-map-barb');
+      if (!barb) continue;
+      const marker = new maplibregl.Marker({ element, anchor: 'center' })
+        .setLngLat([point.position.longitude, point.position.latitude])
+        .addTo(map);
+      const entry = {
+        marker,
+        element,
+        barb,
+        wind: point.wind,
+        speed: point.wind.speed,
+        direction: point.wind.direction,
+        cleanup: () => undefined
+      };
+      const binding = bindMarkerInteractions(marker, element, () => getWindTooltip(entry.wind));
+      entry.cleanup = binding.cleanup;
+      markers.set(key, entry);
       added += 1;
     }
 
-    for (const [key, entry] of barbMarkers) {
+    for (const [key, entry] of markers) {
       if (!seen.has(key)) {
-        flowLayer.removeLayer(entry.marker);
-        barbMarkers.delete(key);
+        entry.cleanup();
+        entry.marker.remove();
+        markers.delete(key);
         removed += 1;
       }
     }
-
+    for (const entry of markers.values()) {
+      entry.barb.style.transform = `rotate(${entry.wind.direction - mapBearing}deg)`;
+    }
+    if (containerRef.current) containerRef.current.dataset.windBarbsCount = String(markers.size);
     if (isMapProfilingEnabled()) {
-      const count = barbMarkers.size;
-      const pane = map.getPane(WIND_BARB_PANE) as HTMLElement | undefined;
-      if (pane) pane.dataset.windBarbsCount = String(count);
       reportMapPerformance('wind-barb-sync', performance.now() - syncStartedAt, {
-        count,
+        count: markers.size,
         added,
         updated,
         removed,
         zoom: map.getZoom()
       });
     }
-  }, [mapInstance, leafletLoaded, leafletError, data.windGrid, showWindLayer]);
+  }, [mapReady, data.windGrid, showWindLayer, mapBearing, bindMarkerInteractions]);
+
+  useEffect(() => {
+    if (!visibleTrackId || !trackRecorder?.tracks.some(track => track.id === visibleTrackId)) return;
+    mapRef.current?.getSource('nav-saved-track')?.setData(emptyFeatureCollection());
+    setVisibleTrackId(null);
+  }, [trackRecorder?.tracks, visibleTrackId]);
 
   const recordingElapsed = trackRecorder?.status?.recording
     ? formatRecordingElapsed(trackRecorder.status.startedAt ?? 0, recordingNow)
     : null;
 
+  const recenter = () => {
+    setFollowVesselEnabled(true);
+    if (data.position && mapRef.current) {
+      mapRef.current.jumpTo({ center: [data.position.longitude, data.position.latitude] });
+    }
+  };
+
+  const toggleSavedTrack = async (trackId: string) => {
+    const source = mapRef.current?.getSource('nav-saved-track');
+    if (!source) return;
+    if (visibleTrackId === trackId) {
+      source.setData(emptyFeatureCollection());
+      setVisibleTrackId(null);
+      return;
+    }
+    try {
+      const response = await fetch(`/api/tracks/${trackId}/export?format=geojson`);
+      if (!response.ok) throw new Error(`Track export returned status ${response.status}.`);
+      const geojson = await response.json();
+      if (typeof geojson !== 'object' || geojson === null) throw new Error('Invalid track GeoJSON.');
+      source.setData(geojson);
+      setVisibleTrackId(trackId);
+      setSavedTrackError(null);
+    } catch (error) {
+      setSavedTrackError(errorMessage(error));
+    }
+  };
+
   return (
     <div 
-      className="instrument map-view"
+      className="instrument map-view" data-map-engine="maplibre" data-testid="map-view"
       style={{
         width: size?.width || '100%',
         height: size?.height || '100%',
@@ -709,14 +772,19 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
         }}
       >
         <span className="instrument-title" style={{ fontSize: '0.9rem', fontWeight: 'bold' }}>
-          Marine Chart · OpenSeaMap
+          Marine Chart · Open Waters Seamap
         </span>
       </div>
       
+      <div className="map-nav-warning" role="note">
+        <strong>Not for navigational use.</strong> Open Waters Seamap n’est pas une carte marine officielle.
+      </div>
+      {warning && <div className="map-warning-banner" role="status">{warning}</div>}
+
       {/* Map container */}
       <div 
         className="marine-chart-canvas"
-        ref={mapRef}
+        ref={overlayRef}
         style={{
           width: '100%',
           flex: 1,
@@ -726,10 +794,11 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
           overflow: 'hidden',
           border: '2px solid var(--accent-color)',
           borderRadius: '4px',
-          background: leafletError ? 'var(--bg-secondary)' : '#1a2e1a'
+          background: fatalError ? 'var(--bg-secondary)' : '#0b1720'
         }}
       >
-        {!leafletError && leafletLoaded && data.position && (
+        <div className="maplibre-canvas" ref={containerRef} aria-label="Carte MapLibre Seamap" />
+        {!fatalError && mapReady && data.position && (
           <>
             <MapPositionReadout
               position={data.position}
@@ -770,7 +839,7 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
                     Backend: {backendStatus?.isConnected ? 'connected' : 'offline'}
                   </span>
                   <span>Position source: {NAVIGATION_SOURCE_LABELS[navigationSource]}</span>
-                  <span>Charts: OpenStreetMap · OpenSeaMap</span>
+                  <span>Charts: Open Waters Seamap · OpenStreetMap</span>
                   <span>Weather: Open-Meteo forecast</span>
                 </section>
               )}
@@ -783,17 +852,10 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
                 type="button"
                 aria-label="Center map on vessel"
                 title="Center map on vessel"
-                disabled={!mapInstance || leafletError}
+                disabled={!mapReady || Boolean(fatalError)}
                 onClick={event => {
                   event.stopPropagation();
-                  const position = data.position;
-                  if (position) {
-                    mapInstanceRef.current?.map.panTo([
-                      position.latitude,
-                      position.longitude
-                    ]);
-                  }
-                  setFollowVessel(true);
+                  recenter();
                 }}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -803,15 +865,12 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
                 </svg>
               </button>
             )}
-            {data.position && !leafletError && leafletLoaded && (rotationAvailable || rotationUnavailable) && (
+            {data.position && mapReady && (
               <button
                 className={`map-tool-button orientation-map-button ${mapOrientation !== 'north' ? 'layer-visible' : ''}`}
                 type="button"
                 aria-label={`Map orientation: ${ORIENTATION_LABELS[mapOrientation]}`}
-                title={rotationUnavailable
-                  ? 'Rotation unavailable · North up'
-                  : `${ORIENTATION_LABELS[mapOrientation]} · click for ${ORIENTATION_LABELS[nextOrientation(mapOrientation)]}`}
-                disabled={rotationUnavailable}
+                title={`${ORIENTATION_LABELS[mapOrientation]} · click for ${ORIENTATION_LABELS[nextOrientation(mapOrientation)]}`}
                 onClick={event => {
                   event.stopPropagation();
                   setMapOrientation(nextOrientation(mapOrientation));
@@ -939,16 +998,14 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
                     <button
                       className="ais-map-zoom"
                       type="button"
-                      disabled={!showAIS || !mapInstance}
+                      disabled={!showAIS || !mapReady}
                       onClick={event => {
                         event.stopPropagation();
-                        if (!mapInstance || !window.L || !showAIS) return;
-                        const points: [number, number][] = visibleAISTargets.map(target => [target.latitude, target.longitude]);
-                        if (data.position) points.push([data.position.latitude, data.position.longitude]);
-                        mapInstance.map.fitBounds(window.L.latLngBounds(points), {
-                          padding: [48, 48],
-                          maxZoom: 13
-                        });
+                        if (!mapReady || !mapRef.current || !showAIS) return;
+                        const bounds = new maplibregl.LngLatBounds();
+                        visibleAISTargets.forEach(target => bounds.extend([target.longitude, target.latitude]));
+                        if (data.position) bounds.extend([data.position.longitude, data.position.latitude]);
+                        mapRef.current.fitBounds(bounds, { padding: 48, maxZoom: 13 });
                       }}
                     >
                       Zoom to {visibleAISTargets.length === 1 ? 'target' : 'targets'} ({visibleAISTargets.length})
@@ -1118,6 +1175,13 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
                               </span>
                             </div>
                             <div className="track-map-item-actions">
+                              <button
+                                type="button"
+                                disabled={!mapReady || trackRecorder.isBusy}
+                                onClick={() => void toggleSavedTrack(track.id)}
+                              >
+                                {visibleTrackId === track.id ? 'Masquer' : 'Afficher'}
+                              </button>
                               <a href={`/api/tracks/${track.id}/export?format=geojson`} download={`${track.id}.geojson`}>GeoJSON</a>
                               <a href={`/api/tracks/${track.id}/export?format=gpx`} download={`${track.id}.gpx`}>GPX</a>
                               <a href={`/api/tracks/${track.id}/export?format=csv`} download={`${track.id}.csv`}>CSV</a>
@@ -1133,6 +1197,7 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
                         ))}
                       </div>
                     )}
+                    {savedTrackError && <span role="alert">{savedTrackError}</span>}
                   </section>
                 )}
               </div>
@@ -1155,7 +1220,7 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
             polarName={routingPolar?.polarName}
           />
         )}
-        {!leafletError && !leafletLoaded && (
+        {!fatalError && !mapReady && (
           <div style={{
             position: 'absolute',
             inset: 0,
@@ -1173,7 +1238,7 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
           </div>
         )}
 
-        {!leafletError && leafletLoaded && !data.position && (
+        {!fatalError && mapReady && !data.position && (
           <>
             <div className="map-gps-pending">
               Allow location access to show the chart around your vessel.
@@ -1182,7 +1247,7 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
         )}
         
         {/* Show an explicit error instead of silently switching to a non-marine map provider. */}
-        {leafletError && (
+        {fatalError && (
           <div style={{
             position: 'absolute',
             inset: 0,
@@ -1197,11 +1262,16 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
             zIndex: 1000
           }}>
             <strong>Marine chart unavailable</strong>
-            <span>The chart could not be initialized. Restart the application.</span>
+            <span>{fatalError}</span>
           </div>
         )}
+        <div ref={tooltipRef} className="nav-tooltip maplibre-nav-tooltip" aria-hidden="true" />
       </div>
-      
+
+      <div className="map-attributions">
+        <a href="https://openwaters.io/charts/seamap" target="_blank" rel="noreferrer">© Open Waters: Seamap</a>
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
+      </div>
       <details className="map-global-legend">
         <summary>Map legend</summary>
         <div className="map-global-legend-content">
@@ -1227,7 +1297,7 @@ const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
             <span>Vessel · HDG</span>
           </div>
           <p>Each barb uses the forecast at its location; nearby winds may match due to model resolution.</p>
-          <p>Enable “Seamarks &amp; navigation aids” to show OpenSeaMap data.</p>
+          <p>Fond vectoriel Open Waters Seamap · OpenStreetMap.</p>
           <p>Indicative data only · not a substitute for an official nautical chart.</p>
         </div>
       </details>
@@ -1257,18 +1327,6 @@ const formatRecordingElapsed = (startedAt: number, now: number): string => {
 const formatTrackSize = (sizeBytes: number): string => sizeBytes >= 1_048_576
   ? `${(sizeBytes / 1_048_576).toFixed(1)} MB`
   : `${Math.max(1, Math.round(sizeBytes / 1024))} KB`;
-
-/**
- * Tile layer served by the navigation backend from its offline cache or online
- * tile provider, keeping browser tile requests same-origin.
- */
-const createTileLayer = (
-  leaflet: LeafletObject,
-  layer: 'osm' | 'seamark',
-  options: Record<string, unknown>
-): LeafletObject => {
-  return leaflet.tileLayer(`/api/tiles/${layer}/{z}/{x}/{y}.png`, options);
-};
 
 const getGPSStatusMessage = (
   gpsStatus: GPSStatus | undefined,
@@ -1309,21 +1367,42 @@ const getVesselTooltip = (data: NavigationData): string => {
 
 const BOAT_SVG = '<svg class="boat-marker-icon" viewBox="0 0 48 48" aria-hidden="true" style="transform:rotate(__HEADING__deg)"><path d="M24 3 C30 12 33 24 32 37 Q31.500 43 27 44 L21 44 Q16.500 43 16 37 C15 24 18 12 24 3 Z" fill="#f4f8fb" stroke="#10202a" stroke-width="2.500" stroke-linejoin="round"/><path d="M24 9 C27 16 28.500 24 28 33 L20 33 C19.500 24 21 16 24 9 Z" fill="#19d3c5" fill-opacity="0.85"/><rect x="20.500" y="26" width="7" height="9" rx="1.800" fill="#10202a" fill-opacity="0.75"/></svg>';
 
-const createBoatIcon = (leaflet: LeafletObject, heading: number) => leaflet.divIcon({
-  className: 'boat-marker',
-  html: BOAT_SVG.replace('__HEADING__', String(heading)),
-  iconSize: [28, 28],
-  iconAnchor: [14, 14]
-});
+const errorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
-const createAisIcon = (leaflet: LeafletObject, target: AISTarget) => {
+const makeBoatElement = (heading: number): HTMLElement => {
+  const element = document.createElement('div');
+  element.className = 'boat-marker';
+  element.style.width = '28px';
+  element.style.height = '28px';
+  element.innerHTML = BOAT_SVG.replace('__HEADING__', String(heading));
+  return element;
+};
+
+const makeAisElement = (target: AISTarget): HTMLElement => {
   const heading = target.heading ?? target.cog ?? 0;
-  return leaflet.divIcon({
-    className: 'ais-vessel-marker',
-    html: `<svg class="ais-vessel-marker-icon" viewBox="0 0 48 48" aria-hidden="true" style="transform:rotate(${heading}deg)"><path d="M24 4 C29 13 31 24 30 36 Q29.500 41 26 42 L22 42 Q18.500 41 18 36 C17 24 19 13 24 4 Z" fill="#ffd166" stroke="#10202a" stroke-width="2.500" stroke-linejoin="round"/><path d="M24 12 L24 34" stroke="#fff4cf" stroke-width="2" stroke-linecap="round"/></svg>`,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11]
-  });
+  const element = document.createElement('div');
+  element.className = 'ais-vessel-marker';
+  element.style.width = '22px';
+  element.style.height = '22px';
+  element.innerHTML = `<svg class="ais-vessel-marker-icon" viewBox="0 0 48 48" aria-hidden="true" style="transform:rotate(${heading}deg)"><path d="M24 4 C29 13 31 24 30 36 Q29.500 41 26 42 L22 42 Q18.500 41 18 36 C17 24 19 13 24 4 Z" fill="#ffd166" stroke="#10202a" stroke-width="2.500" stroke-linejoin="round"/><path d="M24 12 L24 34" stroke="#fff4cf" stroke-width="2" stroke-linecap="round"/></svg>`;
+  return element;
+};
+
+const makeWindElement = (wind: WindData): HTMLElement => {
+  const element = document.createElement('div');
+  element.className = 'wind-map-barb-icon';
+  element.style.width = '32px';
+  element.style.height = '32px';
+  element.innerHTML = `<svg class="wind-map-barb" viewBox="0 0 48 48" aria-hidden="true" style="transform:rotate(${wind.direction}deg)">${getWindBarbSvg(wind.speed)}</svg>`;
+  return element;
+};
+
+const makeRouteEndpointElement = (role: 'departure' | 'destination'): HTMLElement => {
+  const element = document.createElement('div');
+  element.className = `route-endpoint-marker route-endpoint-${role}`;
+  element.style.width = '10px';
+  element.style.height = '10px';
+  return element;
 };
 
 const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, character => ({
@@ -1456,11 +1535,5 @@ const getWindBarbSvg = (speedKnots: number, includeOutline = true): string => {
   return `<path d="${path}" fill="none" stroke="#10202a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
 };
 
-const MapViewSimple: React.FC<MapViewSimpleProps> = (props) => {
-  if (isMapLibreSeamapSpikeEnabled()) {
-    return <MapLibreSeamapSpike {...props} />;
-  }
-  return <LeafletMapViewSimple {...props} />;
-};
 
 export default MapViewSimple;
