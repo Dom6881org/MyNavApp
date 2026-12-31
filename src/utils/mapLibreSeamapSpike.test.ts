@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bearingErrorDegrees,
   createSeamapTransformRequest,
   isMapLibreSeamapSpikeEnabled,
   positionsToGeoJSON,
@@ -51,6 +52,18 @@ describe('resolveMapBearing', () => {
   it('conserve le dernier cap connu quand le cap est absent', () => {
     expect(resolveMapBearing('heading', null, null, 275)).toBe(275);
     expect(resolveMapBearing('course', 90, null, 275)).toBe(90);
+  });
+});
+
+describe('bearingErrorDegrees', () => {
+  it('retourne zéro quand le cap affiché est déjà le bon', () => {
+    expect(bearingErrorDegrees(0, 0)).toBe(0);
+    expect(bearingErrorDegrees(190, -170)).toBe(0);
+  });
+
+  it('mesure le plus court chemin autour de 360 degrés', () => {
+    expect(bearingErrorDegrees(350, 10)).toBe(20);
+    expect(bearingErrorDegrees(10, 350)).toBe(20);
   });
 });
 

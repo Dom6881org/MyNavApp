@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AISTarget, Position } from '../types';
 import {
   SEAMAP_STYLE_URL,
+  bearingErrorDegrees,
   createSeamapTransformRequest,
   loadMapLibre,
   positionsToGeoJSON,
@@ -77,7 +78,13 @@ const MapLibreSeamapSpike: React.FC<MapViewSimpleProps> = (props) => {
   const [mapBearing, setMapBearing] = useState(0);
   const [mapOrientation, setMapOrientation] = useState<SpikeMapOrientation>('north');
   const [followVessel, setFollowVessel] = useState(true);
+  const followVesselRef = useRef(true);
   const [error, setError] = useState<string | null>(null);
+
+  const setFollowVesselEnabled = useCallback((enabled: boolean) => {
+    followVesselRef.current = enabled;
+    setFollowVessel(enabled);
+  }, []);
 
   const visibleAISTargets = useMemo(() => aisTargets.filter(target =>
     Number.isFinite(target.latitude) && Number.isFinite(target.longitude) &&
@@ -152,7 +159,7 @@ const MapLibreSeamapSpike: React.FC<MapViewSimpleProps> = (props) => {
           setError(null);
         });
         map.on('rotate', () => setMapBearing(map.getBearing()));
-        map.on('dragstart', () => setFollowVessel(false));
+        map.on('dragstart', () => setFollowVesselEnabled(false));
         map.on('error', (event: any) => {
           if (!cancelled) setError(event?.error?.message ?? 'Erreur MapLibre');
         });
@@ -181,7 +188,7 @@ const MapLibreSeamapSpike: React.FC<MapViewSimpleProps> = (props) => {
       vesselIconRef.current = null;
       mapLibreRef.current = null;
     };
-  }, []);
+  }, [setFollowVesselEnabled]);
 
   useEffect(() => {
     if (!mapReady) return;
@@ -270,8 +277,10 @@ const MapLibreSeamapSpike: React.FC<MapViewSimpleProps> = (props) => {
   }, [mapReady, routingRoute?.route]);
 
   useEffect(() => {
-    if (!mapReady || !followVessel || !data.position) return;
-    mapRef.current?.jumpTo({ center: [data.position.longitude, data.position.latitude] });
+    if (!mapReady || !followVessel || !followVesselRef.current || !data.position) return;
+    const map = mapRef.current;
+    if (!map || map.isMoving()) return;
+    map.jumpTo({ center: [data.position.longitude, data.position.latitude] });
   }, [mapReady, followVessel, data.position]);
 
   useEffect(() => {
@@ -285,7 +294,10 @@ const MapLibreSeamapSpike: React.FC<MapViewSimpleProps> = (props) => {
       lastBearingRef.current
     );
     lastBearingRef.current = bearing;
-    map.jumpTo({ bearing });
+    const bearingError = bearingErrorDegrees(bearing, map.getBearing());
+    if (bearingError > 0.01) {
+      map.jumpTo({ bearing });
+    }
   }, [mapReady, mapOrientation, data.position, data.compass?.heading, data.compass?.cog]);
 
   useEffect(() => {
@@ -316,7 +328,7 @@ const MapLibreSeamapSpike: React.FC<MapViewSimpleProps> = (props) => {
   }, [mapReady, mapBaseStyle]);
 
   const recenter = () => {
-    setFollowVessel(true);
+    setFollowVesselEnabled(true);
     if (data.position && mapRef.current) {
       mapRef.current.jumpTo({ center: [data.position.longitude, data.position.latitude] });
     }

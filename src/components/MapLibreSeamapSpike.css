@@ -6,6 +6,16 @@
   background: #0b1720;
 }
 
+/* #257 : MapLibre pilote le canvas et les marqueurs par transform pendant le pan.
+   La règle globale .instrument * ajoute une transition de 0,3 s qui retarde
+   ou interrompt ce glisser ; elle doit être neutralisée dans tout le spike. */
+.spike-map-view,
+.spike-map-view *,
+.spike-map-view *::before,
+.spike-map-view *::after {
+  transition: none !important;
+}
+
 .spike-map-toolbar {
   display: flex;
   flex-wrap: wrap;

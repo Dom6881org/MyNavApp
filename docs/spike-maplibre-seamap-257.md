@@ -22,9 +22,9 @@ Sans ce paramètre, MyNavApp utilise exactement le rendu Leaflet existant. Le sp
 - Trace courante du bateau.
 - Route calculée, avec départ et arrivée ; les tronçons moteur sont simplifiés en une ligne unique dans ce spike.
 - Sélection de départ/arrivée sur la carte lors du routage.
-- Recentrage sur le bateau et désactivation du suivi au glisser.
-- Rotation north / heading / course.
-- Variantes de fond `standard`, `muted` et `faded` par filtre CSS simple.
+- Recentrage sur le bateau et désactivation immédiate du suivi au glisser, sans recentrage GPS pendant le pan.
+- Rotation north / heading / course, sans `jumpTo` si le cap affiché est déjà le bon.
+- Variantes de fond `standard`, `muted` et `faded` par approximation CSS sur le canvas MapLibre. Elles ne sont pas équivalentes aux variantes Leaflet, qui filtrent uniquement les tuiles OSM de fond.
 
 ## Limites à arbitrer par Dom
 
@@ -36,13 +36,14 @@ Sans ce paramètre, MyNavApp utilise exactement le rendu Leaflet existant. Le sp
 - **Popups/tooltip** : versions simplifiées, sans reprise complète des contenus Leaflet.
 - **Rotation** : le sens de `bearing` MapLibre doit être validé visuellement sur tablette.
 - **Dépendance npm** : le CDN est un choix de spike ; la migration definitive devra épingler `maplibre-gl` dans npm.
+- **COASTAL** : la vue côtière utilise encore son composant Leaflet dédié. Le spike MapLibre ne couvre pas cette vue dans cette itération.
 - **Hors-ligne** : non couvert, conditionné à #211 et au spike PMTiles/OPFS #214.
 
 ## Tests manuels
 
 1. Ouvrir `?maplibre=1` et vérifier le fond Seamap, l’avertissement et les attributions.
 2. Vérifier la position du bateau, sa rotation et le recentrage.
-3. Glisser la carte : le suivi se désactive ; le bouton Recentrer le réactive.
+3. Glisser la carte sur une grande distance : le pan reste fluide, le suivi se désactive immédiatement et la carte ne recentre plus au tick GPS ; le bouton Recentrer le réactive.
 4. Cycler north / heading / course et vérifier le sens de rotation.
 5. Vérifier les cibles AIS si des targets sont disponibles.
 6. Calculer une route et vérifier la ligne, le départ, l’arrivée et la sélection sur carte.

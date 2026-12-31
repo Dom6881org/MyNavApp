@@ -48,6 +48,11 @@ export function resolveMapBearing(
   return selected === null || selected === undefined ? normalize(previous) : normalize(selected);
 }
 
+/** Écart angulaire minimal entre deux caps, en degrés. */
+export function bearingErrorDegrees(target: number, current: number): number {
+  return Math.abs(((target - current + 540) % 360) - 180);
+}
+
 export function positionsToGeoJSON(positions: Array<{ latitude: number; longitude: number }>): any {
   const coordinates = positions.map(position => [position.longitude, position.latitude] as [number, number]);
   return {
