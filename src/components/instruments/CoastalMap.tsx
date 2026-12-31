@@ -73,6 +73,7 @@ const CoastalMap: React.FC<CoastalMapProps> = ({
   useEffect(() => {
     if (!hasPosition || mapRef.current || !mapDivRef.current) return;
     let cancelled = false;
+    let mapLoaded = false;
     const initialPosition = initialPositionRef.current;
 
     const initialize = async () => {
@@ -98,6 +99,7 @@ const CoastalMap: React.FC<CoastalMapProps> = ({
         mapRef.current = map;
         map.on('load', () => {
           if (cancelled) return;
+          mapLoaded = true;
           map.addSource('coastal-anchor-line', { type: 'geojson', data: emptyFeatureCollection() });
           map.addLayer({
             id: 'coastal-anchor-line-layer',
@@ -105,12 +107,15 @@ const CoastalMap: React.FC<CoastalMapProps> = ({
             source: 'coastal-anchor-line',
             paint: { 'line-color': '#4488ff', 'line-width': 1.5, 'line-opacity': 0.9, 'line-dasharray': [4, 6] }
           });
+          setMapError(false);
           setMapReady(true);
         });
-        map.on('error', () => {
-          if (!cancelled) setMapError(true);
+        map.on('error', (event: any) => {
+          const message = event?.error?.message ?? '';
+          if (message.includes('/assets/sprites/basics')) return;
+          if (!cancelled && !mapLoaded) setMapError(true);
         });
-        if (typeof ResizeObserver !== 'undefined') {
+        if (typeof ResizeObserver !== 'undefined' && mapDivRef.current) {
           resizeObserverRef.current = new ResizeObserver(() => mapRef.current?.resize());
           resizeObserverRef.current.observe(mapDivRef.current);
         }

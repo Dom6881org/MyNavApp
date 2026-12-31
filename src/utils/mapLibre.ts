@@ -96,7 +96,7 @@ export function routeToGeoJSON(result: any): any {
 
 /**
  * Trace de route pour MapLibre. Les tronçons moteur sont regroupés en runs
- * pour conserver le trait orange pointillé de Leaflet (#133).
+ * pour conserver le trait orange pointillé existant (#133).
  */
 export function routeLineToGeoJSON(result: any): any {
   const coordinates = getRouteCoordinates(result);
@@ -109,7 +109,7 @@ export function routeLineToGeoJSON(result: any): any {
     return false;
   };
   const hasMotor = Boolean(result?.found) && Array.isArray(motorFlags)
-    && motorFlags.slice(1).some((flag: boolean) => flag);
+    && motorFlags.some((flag: boolean) => flag);
   const features: any[] = [];
   if (result?.found && hasMotor) {
     let runStart = 0;

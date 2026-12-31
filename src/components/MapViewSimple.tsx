@@ -269,6 +269,8 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
     let cancelled = false;
     let observer: ResizeObserver | null = null;
     let mapLoaded = false;
+    const aisMarkers = aisMarkersRef.current;
+    const windMarkers = windMarkersRef.current;
 
     const initialize = async () => {
       try {
@@ -380,16 +382,16 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
       vesselMarkerRef.current = null;
       vesselIconRef.current = null;
       vesselPopupRef.current = null;
-      for (const entry of aisMarkersRef.current.values()) {
+      for (const entry of aisMarkers.values()) {
         entry.cleanup();
         entry.marker.remove();
       }
-      aisMarkersRef.current.clear();
-      for (const entry of windMarkersRef.current.values()) {
+      aisMarkers.clear();
+      for (const entry of windMarkers.values()) {
         entry.cleanup();
         entry.marker.remove();
       }
-      windMarkersRef.current.clear();
+      windMarkers.clear();
       for (const entry of routeMarkersRef.current) {
         entry.cleanup();
         entry.marker.remove();
@@ -574,6 +576,7 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
       lastBearingRef.current ?? 0
     );
     lastBearingRef.current = bearing;
+    if (map.isMoving()) return;
     if (bearingErrorDegrees(bearing, map.getBearing()) > 0.01) {
       map.jumpTo({ bearing });
     }

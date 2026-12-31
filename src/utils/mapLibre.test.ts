@@ -112,6 +112,8 @@ describe('routeToGeoJSON', () => {
     expect(byPoint.features.map((feature) => feature.properties.motor)).toEqual([false, true]);
     const bySegment = routeLineToGeoJSON({ found: true, geojson: { features: [{ geometry: { coordinates } }] }, motorFlags: [false, true] });
     expect(bySegment.features.map((feature) => feature.properties.motor)).toEqual([false, true]);
+    const firstSegment = routeLineToGeoJSON({ found: true, geojson: { features: [{ geometry: { coordinates } }] }, motorFlags: [true, false] });
+    expect(firstSegment.features.map((feature) => feature.properties.motor)).toEqual([true, false]);
   });
 });
 
