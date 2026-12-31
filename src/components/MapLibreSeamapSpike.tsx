@@ -88,6 +88,7 @@ const MapLibreSeamapSpike: React.FC<MapViewSimpleProps> = (props) => {
   useEffect(() => {
     let cancelled = false;
     let observer: ResizeObserver | null = null;
+    const aisMarkers = aisMarkersRef.current;
 
     const initialize = async () => {
       try {
@@ -173,8 +174,8 @@ const MapLibreSeamapSpike: React.FC<MapViewSimpleProps> = (props) => {
         mapRef.current.remove();
         mapRef.current = null;
       }
-      aisMarkersRef.current.forEach(entry => entry.marker.remove());
-      aisMarkersRef.current.clear();
+      aisMarkers.forEach(entry => entry.marker.remove());
+      aisMarkers.clear();
       vesselMarkerRef.current?.remove();
       vesselMarkerRef.current = null;
       vesselIconRef.current = null;
