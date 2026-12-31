@@ -15,9 +15,9 @@ Dans les outils de développement du navigateur :
    donne la durée React (`actualDuration`, phase et durée de base) ;
    `wind-barb-sync` donne le coût de synchronisation, le nombre de barbes
    conservées (`count`), les barbes ajoutées/modifiées/supprimées et le zoom.
-   Le pane Leaflet `wind-barbs` porte également `data-wind-barbs-count`.
+   Le conteneur MapLibre `maplibre-canvas` porte également `data-wind-barbs-count`.
 3. Dans **Performance**, noter le FPS moyen/minimum et les frames perdues.
-   Pour isoler le rendu du fond, répéter le pan en style de carte standard,
+   Pour isoler le coût des overlays, répéter le pan avec la couche vent masquée,
    sans changer l'échelle ni le scénario.
 4. Répéter le pan z14+ hors de la zone GRIB puis dans cette zone. Relever dans
    **Network** les requêtes météo et leurs statuts, dont les éventuels 429, ainsi

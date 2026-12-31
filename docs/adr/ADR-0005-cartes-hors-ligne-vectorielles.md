@@ -20,7 +20,7 @@ Le spike en ligne #257 a validé le rendu Seamap. La migration complète #260 fa
 
 Le fond de carte hors ligne utilise des tuiles vectorielles PMTiles et MapLibre GL JS. Le navigateur stocke l'archive extraite dans OPFS via un plugin PMTiles, le plugin @makina-corpus/maplibre-offline-pmtiles étant un candidat à valider par un spike.
 
-La migration de Leaflet vers MapLibre en ligne est traitée par #257 et #260. Le rendu hors ligne reste conditionné au spike PMTiles/OPFS #214 et au blocage de licence #211. Les themes sombre/nuit sont suivis séparément dans #259.
+La migration de Leaflet vers MapLibre en ligne est traitée par #257 et #260. Le rendu hors ligne reste conditionné au spike PMTiles/OPFS #214 et au blocage de licence #211. Les thèmes sombre/nuit sont suivis séparément dans #259.
 
 ### 2. Archives et zooms
 
