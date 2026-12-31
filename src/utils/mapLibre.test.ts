@@ -2,20 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   bearingErrorDegrees,
   createSeamapTransformRequest,
-  isMapLibreSeamapSpikeEnabled,
+  getRouteCoordinates,
+  padMapBounds,
   positionsToGeoJSON,
   resolveMapBearing,
-  routeToGeoJSON
-} from './mapLibreSeamapSpike';
-
-describe('isMapLibreSeamapSpikeEnabled', () => {
-  it('active le spike uniquement avec maplibre=1', () => {
-    expect(isMapLibreSeamapSpikeEnabled('?maplibre=1')).toBe(true);
-    expect(isMapLibreSeamapSpikeEnabled('?maplibre=0')).toBe(false);
-    expect(isMapLibreSeamapSpikeEnabled('?ui=overview&maplibre=1')).toBe(true);
-    expect(isMapLibreSeamapSpikeEnabled('')).toBe(false);
-  });
-});
+  routeLineToGeoJSON,
+  routeToGeoJSON,
+  speedVectorToGeoJSON
+} from './mapLibre';
 
 describe('createSeamapTransformRequest', () => {
   it('neutralise le sprite basics JSON en 404', () => {
@@ -110,5 +104,53 @@ describe('routeToGeoJSON', () => {
 
   it('retourne une collection vide sans route', () => {
     expect(routeToGeoJSON(null).features).toEqual([]);
+  });
+
+  it('lit les deux conventions de motorFlags par point ou par tronçon', () => {
+    const coordinates = [[3.05, 42.65], [3.1, 42.7], [3.2, 42.8]];
+    const byPoint = routeLineToGeoJSON({ found: true, geojson: { features: [{ geometry: { coordinates } }] }, motorFlags: [false, false, true] });
+    expect(byPoint.features.map((feature: { properties: { motor: boolean } }) => feature.properties.motor)).toEqual([false, true]);
+    const bySegment = routeLineToGeoJSON({ found: true, geojson: { features: [{ geometry: { coordinates } }] }, motorFlags: [false, true] });
+    expect(bySegment.features.map((feature: { properties: { motor: boolean } }) => feature.properties.motor)).toEqual([false, true]);
+    const firstSegment = routeLineToGeoJSON({ found: true, geojson: { features: [{ geometry: { coordinates } }] }, motorFlags: [true, false] });
+    expect(firstSegment.features.map((feature: { properties: { motor: boolean } }) => feature.properties.motor)).toEqual([true, false]);
+  });
+});
+
+describe('getRouteCoordinates', () => {
+  it('ne renvoie aucune coordonnée sans route', () => {
+    expect(getRouteCoordinates(null)).toEqual([]);
+  });
+});
+
+describe('speedVectorToGeoJSON', () => {
+  it('calcule le vecteur SOG/COG sur 15 minutes', () => {
+    const geojson = speedVectorToGeoJSON({
+      position: { latitude: 42.65, longitude: 3.05 },
+      compass: { cog: 90, heading: null },
+      speed: { sog: 4, speed: null }
+    });
+    expect(geojson.features).toHaveLength(1);
+    const [start, end] = geojson.features[0].geometry.coordinates;
+    expect(start).toEqual([3.05, 42.65]);
+    expect(end[0]).toBeGreaterThan(3.05);
+    expect(end[1]).toBeCloseTo(42.65, 5);
+  });
+
+  it('retourne une collection vide sans vitesse ou sans position', () => {
+    expect(speedVectorToGeoJSON({ position: null }).features).toEqual([]);
+    expect(speedVectorToGeoJSON({ position: { latitude: 42.65, longitude: 3.05 }, speed: { sog: 0 } }).features).toEqual([]);
+  });
+});
+
+describe('padMapBounds', () => {
+  it('agrandit les limites sans modifier l’objet source', () => {
+    const bounds = { getSouth: () => 42, getNorth: () => 43, getWest: () => 3, getEast: () => 4 };
+    const padded = padMapBounds(bounds, 0.1);
+    expect(padded.getSouth()).toBeCloseTo(41.9);
+    expect(padded.getNorth()).toBeCloseTo(43.1);
+    expect(padded.getWest()).toBeCloseTo(2.9);
+    expect(padded.getEast()).toBeCloseTo(4.1);
+    expect(bounds.getSouth()).toBe(42);
   });
 });

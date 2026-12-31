@@ -10,17 +10,17 @@ Le dispositif actuel précharge des tuiles raster OSM et OpenSeaMap puis les ser
 
 Dom a arbitré le 28/12 : carte vectorielle auto-hébergée, zoom natif 14 puis surzoom, bbox dessinée dans l'interface et rafraîchissement par un bouton explicite lorsque la connexion est disponible. La cible est le Raspberry Pi pour le backend et le navigateur de la tablette pour le rendu.
 
-Le 31/12/2026, un POC externe a validé l'affichage en ligne de MapLibre GL JS avec le style Seamap hébergé, après contournement du sprite VersaTiles `basics` en 404 (openwatersio/seamap#84). Dom observe une fluidité supérieure à Leaflet sur son poste. Ce résultat ne valide pas le hors-ligne et ne lève pas le blocage #211.
+Le 31/12/2026, un POC externe a validé l'affichage en ligne de MapLibre GL JS avec le style Seamap hébergé, après contournement du sprite VersaTiles `basics` en 404 (openwatersio/seamap#84). Dom a validé le rendu Seamap. La migration complète #260 reprend les overlays et le pan ; ce résultat ne valide pas le hors-ligne et ne lève pas le blocage #211.
 
 ## Décision
 
 ### 1. Rendu vectoriel et migration MapLibre
 
-Une première étape en ligne (#257) doit valider MapLibre GL JS avec le style Seamap hébergé et la préservation des overlays, sans archive locale ni téléchargement de zones. Elle précède le spike PMTiles/OPFS (#214) et ne modifie pas la cible hors ligne.
+Le spike en ligne #257 a validé le rendu Seamap. La migration complète #260 fait de MapLibre GL JS 5.24.0, épinglé via npm, le rendu unique en ligne avec la préservation des overlays, sans archive locale ni téléchargement de zones. Elle ne modifie pas la cible hors ligne.
 
 Le fond de carte hors ligne utilise des tuiles vectorielles PMTiles et MapLibre GL JS. Le navigateur stocke l'archive extraite dans OPFS via un plugin PMTiles, le plugin @makina-corpus/maplibre-offline-pmtiles étant un candidat à valider par un spike.
 
-La migration de Leaflet vers MapLibre est traitée par les spikes #257 (en ligne) et #214 (hors ligne). Chaque spike doit valider la préservation des marqueurs, traces, barbes de vent, AIS, routage, attributions, thèmes et rotation avant la migration complète.
+La migration de Leaflet vers MapLibre en ligne est traitée par #257 et #260. Le rendu hors ligne reste conditionné au spike PMTiles/OPFS #214 et au blocage de licence #211. Les thèmes sombre/nuit sont suivis séparément dans #259.
 
 ### 2. Archives et zooms
 
@@ -73,7 +73,7 @@ La carte reste un aide à la navigation parmi d'autres, pas une carte marine off
 
 - Nouvelle dépendance MapLibre GL JS et éventuellement d'un plugin PMTiles/OPFS.
 - Nouvelle dépendance outillage au binaire pmtiles et gestion de l'espace disque.
-- Migration front significative à valider par spike, notamment la rotation Leaflet et les overlays.
+- Rotation, pan et overlays à valider sur tablette pendant #260 ; la dépendance et le plugin de rotation Leaflet sont supprimés.
 - Le contournement du sprite `basics` utilisé par le POC doit être documenté et supprimé si Open Waters corrige le style hébergé.
 - Les styles, glyphs et sprites doivent être locaux ou mis en cache pour que le rendu hors ligne soit complet.
 - Les performances CPU, mémoire et stockage du Raspberry Pi et de la tablette doivent être mesurées.
@@ -81,7 +81,8 @@ La carte reste un aide à la navigation parmi d'autres, pas une carte marine off
 ## Conditions de validation
 
 - [ ] Licence, attributions et avertissement nautique validés par Dom.
-- [ ] Spike MapLibre + Seamap en ligne + overlays validé (#257).
+- [x] Spike MapLibre + Seamap en ligne validé (#257).
+- [ ] Migration MapLibre complète en ligne validée (#260).
 - [ ] Spike MapLibre + PMTiles + overlays validé (#214).
 - [ ] Estimation de volume et plafond disque validés.
 - [ ] Test hors ligne sans requête externe validé sur la cible.

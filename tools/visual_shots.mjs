@@ -4,7 +4,7 @@
  * Ouvre l'app servie par le serveur Python (dist/ + flux NMEA UDP) et prend
  * une capture par vue (helm/helm-wind/helm-wind-small/coastal/overview/prep/legacy) x thème
  * (dark/light/night) — 1440x900, ~8 s d'attente pour laisser arriver les données
- * NMEA et Leaflet s'initialiser.
+ * NMEA et MapLibre s'initialiser.
  *
  * Usage (CI uniquement, playwright installé via npm i --no-save) :
  *   node tools/visual_shots.mjs

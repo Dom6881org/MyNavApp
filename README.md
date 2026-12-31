@@ -9,7 +9,7 @@ The frontend requires Node.js 20.6 or later. The Python backend requires Python 
 - **Position and time**: Latitude/longitude and UTC/local date and time are shown in readouts over the map; SOG and COG appear in the speed and course instruments
 - **Speed**: The speedometer dial is graduated 0 to 15 knots and shows STW and SOG. The maximum speed since the last reset is tracked across all data sources (browser GPS, NMEA, GPX replay) and shown as a MAX readout with a red marker on the dial at the max position; the RESET button next to it clears the session maximum
 - **Instrument display modes**: The speed, course and wind instruments each have a DIGITAL button in the top-right corner that switches between the dial view and a digital view where the readings (STW/SOG/MAX, COG/HDG, wind speed and angle) fill the instrument card with large numbers; the selected mode is remembered per instrument in the browser
-- **Marine chart**: A chart-first layout. On screens at least 900 px wide that are wider than tall (laptops, landscape tablets), speed and course sit on the left of the map and wind and depth on the right. On portrait or narrow screens, speed and course are in a row above the map and wind and depth in a row below it (phones scroll horizontally). The map follows the vessel: it stays centred on the boat until you drag the map, and the centre-on-vessel button (highlighted while following) resumes following. The UTC/local time and date are shown at the top centre of the chart and the vessel latitude/longitude at the bottom centre (theme-aware). The map orientation (north-up, heading-up, course-up) is a single map tool button under the centre-on-vessel button: each click cycles to the next mode and its badge shows N, H or C. There is no page header or footer: the whole screen is used for instruments and chart. The MyNavApp logo (`public/logo.svg`, also the favicon) is the first button of the map toolbar and opens a small About panel (app version taken from `package.json`, backend status, position source, data providers). Includes OpenStreetMap base tiles, OpenSeaMap navigation marks and a past-position trail
+- **Marine chart**: A chart-first layout. On screens at least 900 px wide that are wider than tall (laptops, landscape tablets), speed and course sit on the left of the map and wind and depth on the right. On portrait or narrow screens, speed and course are in a row above the map and wind and depth in a row below it (phones scroll horizontally). The map follows the vessel: it stays centred on the boat until you drag the map, and the centre-on-vessel button (highlighted while following) resumes following. The UTC/local time and date are shown at the top centre of the chart and the vessel latitude/longitude at the bottom centre (theme-aware). The map orientation (north-up, heading-up, course-up) is a single map tool button under the centre-on-vessel button: each click cycles to the next mode and its badge shows N, H or C. There is no page header or footer: the whole screen is used for instruments and chart. The MyNavApp logo (`public/logo.svg`, also the favicon) is the first button of the map toolbar and opens a small About panel (app version taken from `package.json`, backend status, position source, data providers). The MapLibre GL JS chart uses Open Waters Seamap online tiles with OpenStreetMap attribution and includes the vessel, AIS targets, wind barbs, current and saved tracks, a SOG/COG vector and calculated routes
 - **Wind**: The instrument shows apparent wind speed (AWS) and angle (AWA) when an onboard anemometer is available; otherwise it uses Open-Meteo forecast wind speed and direction and labels it as forecast data. Hover over map wind barbs for forecast speed, direction and gusts at that location. The local forecast updates every 15 minutes. Map forecasts are cached in memory (20 min) on a fixed geographic lattice, so panning and zooming out reuse already-loaded points and display instantly; the area around the view (and one zoom level out) is prefetched in batches of 50 points, so the first load is slightly slower. Cached forecasts are refreshed every 15 minutes and on failure retried after 30 s (with rate-limit backoff). Nearby points may show the same forecast because weather models have limited resolution
 - **Depth**: Shown as unavailable until a compatible depth sounder is connected
 - **Track recording**: The record button in the map toolbar starts and stops recording the merged navigation (NMEA or browser GPS) in the backend, so a recording keeps running across page reloads and clients. The track panel lists saved tracks and exports each one as GeoJSON, GPX or CSV
@@ -51,43 +51,11 @@ Notes:
 - The certificate covers the PC's current LAN IP: regenerate it if the IP changes.
 - The generated `.pem` files are git-ignored (`*.pem` in `.gitignore`) — local only, never commit them.
 
-### Offline charts
+### Online and offline charts
 
-The chart loads Leaflet and its rotation plugin from the app bundle (no CDN), and requests tiles from the backend at `/api/tiles/{osm|seamark}/{z}/{x}/{y}.png`. Tiles found in the local `tiles/` directory (configurable with `TILES_DIR`, ignored by Git) are served from disk; when a tile is missing the backend fetches it from the online provider, keeping browser tile requests same-origin. Pre-download your cruising area to use the chart without Internet:
+The MapLibre GL JS chart loads the Open Waters Seamap style from https://tiles.openwaters.io/seamap/style.json and requires Internet access. MapLibre GL JS is bundled through npm; the app does not use a CDN or Leaflet.
 
-```bash
-python tools/download_tiles.py --bbox 47.0,-5.0,48.2,-2.5 --zooms 8-16
-```
-
-OpenStreetMap serves the base layer and OpenSeaMap the seamarks; 404s on open water (no seamark tile) are skipped. Keep the area and zoom range reasonable: a 100 × 100 km coastal region at zooms 8–17 is typically a few GB.
-
-For recurring sailing areas, prefer the zone mode with `config/tile_zones.json`:
-
-```bash
-python tools/download_tiles.py --zones config/tile_zones.json
-```
-
-Each zone has a `name`, a `bbox` (`[south, west, north, east]`) and per-layer zoom ranges. The shipped config covers the Golfe du Lion–Balearics and Corsica (OSM 8–12 + seamark 12–13, about 28 000 tiles ≈ 100–150 MB — roughly 8 h at the default 1 s/request delay, so run the initial download overnight). Size rule of thumb: coastal OSM tiles are 15–25 KB (near-empty on open water) and each extra zoom level multiplies the tile count by 4 — so zoom 15+ over a full regional bbox means millions of tiles. For harbour approaches, add small port bboxes at zooms 14–16 to the JSON instead of raising the zooms of a whole zone:
-
-```json
-[
-  {"name": "port-saint-cyprien", "bbox": [42.68, 3.02, 42.72, 3.07], "zooms": {"osm": "13-16", "seamark": "13-16"}}
-]
-```
-
-To keep tiles fresh without manual runs:
-
-```bash
-python tools/download_tiles.py --zones config/tile_zones.json --once-a-day --refresh-days 30 --max-minutes 45
-```
-
-- `--once-a-day` runs at most once per calendar day (marker file inside the tiles directory; `--force` bypasses it, `--dry-run` never sets it).
-- `--refresh-days 30` re-downloads tiles whose file is older than 30 days (404s from open water are re-checked on each refresh, not cached).
-- `--max-minutes 45` stops cleanly when the time budget is spent and resumes on the next run.
-- When offline or the provider is unreachable, the script exits 0 silently — safe to schedule every day.
-- Windows: `schtasks /Create /TN "MyNavApp tiles" /TR "C:\path\to\MyNavApp\tools\update_tiles.bat" /SC DAILY /ST 08:00` (the `.bat` wrapper carries the recommended flags). On Linux/macOS, a daily cron line works the same.
-- The downloader sends an identified User-Agent (with the project contact URL) and paces requests (1 s by default — do **not** lower it), per the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Only genuine PNG responses are cached.
-- If the provider blocks the app (HTTP 403/429), the script **stops immediately** (exit 3, daily marker not set) instead of hammering — wait before running it again, and keep the 1 s delay. Wind forecast (Open-Meteo) and Internet AIS remain online-only features; local VHF AIS, NMEA instruments and the chart keep working offline.
+The backend's existing raster tile proxy and download tools remain available, but they are not used by this online MapLibre renderer. Pre-downloading cruising areas and self-hosted PMTiles/OPFS rendering remain future work under ADR-0005. No Seamap zone download or rehosting is implemented; issue #211 remains blocking for offline charts.
 
 
 ### Routing bathymetry (GEBCO)
@@ -181,7 +149,7 @@ At startup, the app requests browser geolocation permission. Allow location acce
 
 In the Vite development server, use the play control in the map toolbar to view the track on the map and instruments. Open its info button to select 1×, 10× or 60× playback speed and view replay progress; stopping replay clears its trail and resumes device GPS. The local fixture endpoint is available only from loopback and is not included in production builds.
 
-Map rotation is provided at runtime by [`@tomickigrzegorz/leaflet-rotate`](https://github.com/tomickigrzegorz/leaflet-rotate) 0.3.0, distributed under the MIT License; see [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md).
+Map rotation is provided at runtime by [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) 5.24.0, distributed under the BSD 3-Clause License; see [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md).
 
 ## Project structure
 

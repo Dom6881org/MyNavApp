@@ -7,7 +7,7 @@
 
 MyNavApp est une application de navigation de plaisance divisée en deux processus :
 
-- un **frontend** React 19 + TypeScript (Vite, Leaflet) tournant dans le navigateur ;
+- un **frontend** React 19 + TypeScript (Vite, MapLibre GL JS) tournant dans le navigateur ;
 - un **backend** Python (stdlib uniquement pour le serveur HTTP, `server/`) qui collecte les données des instruments, les agrège et les pousse au frontend.
 
 Le moteur de routage (`mynav-routing`) est un paquet pip séparé, épinglé via `requirements-routing.txt` sur le tag **`v0.6.1`** (corridor + crosses_land + repli sans corridor + campagne d'acceptation + relais moteur B1 ; politique d'épinglage sur tags #56).
@@ -38,8 +38,8 @@ flowchart TD
     LAND["Masque terre<br/>Natural Earth"]
     BATHY["Contrainte bathy<br/>profondeur min 10 m"]
   end
-  subgraph Frontend["⚛️ Frontend React / TypeScript / Leaflet"]
-    MAP["Carte Leaflet<br/>barbes vent + AIS + traces + routage"]
+  subgraph Frontend["⚛️ Frontend React / TypeScript / MapLibre"]
+    MAP["Carte MapLibre + Seamap<br/>barbes vent + AIS + traces + routage"]
     PANEL["Panneaux<br/>instruments / routage / vent"]
     STATE["State + hooks<br/>SSE / JSON"]
     GPS["GPS navigateur<br/>(Geolocation API)"]
@@ -93,7 +93,7 @@ flowchart TD
 ```mermaid
 flowchart LR
   subgraph Front["Frontend (navigateur)"]
-    UI["React 19 + Leaflet\nsrc/App.tsx + hooks"]
+    UI["React 19 + MapLibre\nsrc/App.tsx + hooks"]
     GPS["Geolocation API\n(useRealGPS)"]
   end
   subgraph Back["Backend Python — server/app.py (127.0.0.1:3001)"]
@@ -132,8 +132,8 @@ flowchart LR
 | Frontend | `src/hooks/useRealGPS.ts` | Geolocation API du navigateur |
 | Frontend | `src/hooks/useWindForecast.ts` | Vent du point + grille de barbes (GRIB prioritaire, repli Open-Météo) |
 | Frontend | `src/hooks/useRouting*.ts`, `useGrib`, `useTrackRecorder`, `useAISSettings`, `useDashboardLayout` | Routage, GRIB, tracks, AIS, thème/unités/disposition |
-| Frontend | `src/components/MapViewSimple.tsx` | Carte Leaflet : bateau, barbes de vent, AIS, routage, tracks ; fond standard uniquement (#261, variantes `muted`/`faded` et clé `mapBaseStyle` retirées) |
-| Frontend | `src/components/MapLibreSeamapSpike.tsx` + `src/utils/mapLibreSeamapSpike.ts` | Spike #257 (`?maplibre=1`) : MapLibre GL JS + Seamap en ligne, overlays partiels ; Leaflet reste le défaut |
+| Frontend | `src/components/MapViewSimple.tsx` + `src/components/instruments/CoastalMap.tsx` | Cartes MapLibre GL JS + Seamap en ligne : bateau, AIS, vent, routes, traces, recentrage/rotation et vue COASTAL ; variantes `muted`/`faded` supprimées (#261, #262) |
+| Frontend | `src/utils/mapLibre.ts` + `src/utils/mapLibre.test.ts` | Style Seamap, contournement du sprite #84, conversions GeoJSON, routes moteur et vecteur SOG/COG |
 | Frontend | `src/hooks/useMotionSensors.ts` + `src/utils/motion.ts` + `src/components/MotionPanel.tsx` | Capteurs de mouvement de la tablette : gîte, tangage, période de roulis (DeviceMotion, Firefox Android — #152) |
 | Frontend | `src/utils/routeCursor.ts` + `src/components/RouteTimeCursor.tsx` | Curseur temporel de la route : position/cap/SOG interpolés à un instant choisi (A2 #154) |
 | Frontend | `src/components/` (Speedometer, WindIndicator, Compass, DepthSounder…) | Instruments |
@@ -315,9 +315,9 @@ Le backend enregistre la navigation consolidée dans `TRACKS_DIR` (défaut `./tr
 
 ## 12. Tuiles
 
-> **Refonte proposée, non implémentée (ADR-0005, issue #209)** : la cible est une carte vectorielle locale en PMTiles, zoom natif 14 puis surzoom, avec bbox dessinée et rafraîchissement explicite. Les paragraphes ci-dessous décrivent encore le dispositif raster actuel sur `main`.
+> **Rendu courant (migration #260)** : le frontend utilise MapLibre GL JS 5.24.0 avec Seamap en ligne, sans CDN ni Leaflet. Les paragraphes raster ci-dessous décrivent l’outillage backend existant, mais plus le chemin de rendu du frontend.
 
-> **Spike #257 (branche `feature/front-maplibre-seamap-online-spike`)** : activation par `?maplibre=1`, MapLibre GL JS 5.24.0 chargé depuis CDN et style Seamap hébergé, sans téléchargement de zones. Leaflet reste le rendu par défaut. Voir `docs/spike-maplibre-seamap-257.md` pour les overlays préservés, les limites et les tests tablette.
+> **Hors-ligne vectoriel (ADR-0005, issues #209/#211/#214)** : la cible reste une archive PMTiles locale avec bbox et rafraîchissement explicite, zoom natif 14 puis surzoom. Aucun téléchargement de zone, extraction PMTiles ou réhébergement Seamap n’est implémenté ; #211 reste bloquante. Voir `docs/spike-maplibre-seamap-257.md` pour le rendu en ligne et sa validation tablette.
 
 Le backend proxifie les tuiles **OSM** et **OpenSeaMap** (seamarks) avec cache disque dans `TILES_DIR` (défaut `./tiles`), User-Agent dédié, validation PNG et taille ≤ 1 Mo. `tools/download_tiles.py` permet de pré-remplir le cache pour naviguer hors ligne.
 

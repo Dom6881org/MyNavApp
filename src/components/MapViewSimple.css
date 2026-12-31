@@ -1,0 +1,109 @@
+/* #260 : MapLibre devient le moteur de carte unique en ligne. */
+.map-view .maplibre-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* La règle globale .instrument * anime les transitions de 0,3 s. Elle retarde
+   le canvas et les marqueurs MapLibre pendant le pan : on la neutralise ici. */
+.map-view .maplibre-canvas,
+.map-view .maplibre-canvas *,
+.map-view .maplibre-canvas *::before,
+.map-view .maplibre-canvas *::after {
+  transition: none !important;
+}
+
+.map-view .maplibregl-canvas {
+  display: block;
+}
+
+.map-view .maplibregl-ctrl-attrib {
+  font-size: 10px;
+}
+
+.map-nav-warning {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.5rem;
+  background: #fff8e1;
+  color: #6b4e00;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.map-warning-banner {
+  flex: 0 0 auto;
+  max-height: 4.5rem;
+  overflow: auto;
+  padding: 0.25rem 0.5rem;
+  background: #fff5f5;
+  color: #9b2c2c;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.maplibre-nav-tooltip {
+  position: absolute;
+  z-index: 1400;
+  display: none;
+  max-width: 280px;
+  pointer-events: none;
+}
+
+.maplibre-nav-popup .maplibregl-popup-content {
+  padding: 0;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--card-bg);
+  color: var(--card-text);
+  box-shadow: var(--card-shadow);
+  backdrop-filter: blur(6px);
+}
+
+.maplibre-nav-popup .maplibregl-popup-tip {
+  border-top-color: var(--card-bg);
+  border-bottom-color: var(--card-bg);
+}
+
+.map-view .boat-marker,
+.map-view .ais-vessel-marker,
+.map-view .wind-map-barb-icon {
+  background: transparent;
+  border: 0;
+  transform-origin: center;
+}
+
+.map-view .boat-marker-icon,
+.map-view .ais-vessel-marker-icon,
+.map-view .wind-map-barb {
+  display: block;
+  overflow: visible;
+  transform-origin: center;
+}
+
+.map-view .route-endpoint-marker {
+  border: 2px solid #a78bfa;
+  border-radius: 50%;
+  background: #102532;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.map-view .route-endpoint-destination {
+  background: #a78bfa;
+}
+
+.map-attributions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  color: var(--text-secondary);
+  font-size: 0.65rem;
+}
+
+.map-attributions a {
+  color: inherit;
+}
