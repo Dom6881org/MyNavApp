@@ -1,0 +1,85 @@
+.spike-map-view {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0b1720;
+}
+
+.spike-map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  background: var(--bg-panel, #ffffff);
+  color: var(--text, #17202a);
+  font-size: 12px;
+}
+
+.spike-map-title {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.spike-map-toolbar .map-tool-button {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.spike-map-warning {
+  padding: 4px 8px;
+  background: #fff8e1;
+  color: #6b4e00;
+  font-size: 11px;
+}
+
+.spike-map-error {
+  max-height: 72px;
+  overflow: auto;
+  padding: 4px 8px;
+  background: #fff5f5;
+  color: #9b2c2c;
+  font-size: 11px;
+  word-break: break-word;
+}
+
+.spike-map-canvas {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.spike-map-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 3px 8px;
+  background: var(--bg-panel, #ffffff);
+  color: var(--text, #52606d);
+  font-size: 10px;
+}
+
+.spike-map-footer a {
+  color: inherit;
+}
+
+.spike-vessel-marker,
+.spike-ais-marker {
+  width: 28px;
+  height: 28px;
+}
+
+.spike-vessel-icon,
+.spike-ais-icon {
+  width: 28px;
+  height: 28px;
+  transform-origin: center;
+}
+
+.spike-vessel-icon svg,
+.spike-ais-icon svg {
+  display: block;
+  width: 28px;
+  height: 28px;
+}

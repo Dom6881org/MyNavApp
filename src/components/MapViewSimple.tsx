@@ -13,6 +13,8 @@ import { RoutingRouteApi } from '../hooks/useRoutingRoute';
 import { GribApi } from '../hooks/useGrib';
 import { buildWindLattice, barbPositionKey } from '../utils/windLattice';
 import { isMapProfilingEnabled, reportMapPerformance } from '../utils/mapPerformance';
+import MapLibreSeamapSpike from './MapLibreSeamapSpike';
+import { isMapLibreSeamapSpikeEnabled } from '../utils/mapLibreSeamapSpike';
 
 // Extend Window interface for Leaflet
 declare global {
@@ -32,7 +34,7 @@ const WIND_BARB_PANE = 'wind-barbs';
 const TOOLTIP_CLASS = 'nav-tooltip';
 const POPUP_OPTIONS = { className: 'nav-popup', closeButton: false, minWidth: 170 };
 
-interface MapViewSimpleProps {
+export interface MapViewSimpleProps {
   data: NavigationData;
   onWindGridRequest?: (visible: Position[], prefetch?: Position[]) => void;
   onRoutingMapPick?: (position: Position) => void;
@@ -107,7 +109,7 @@ type GPSStatus = {
 /**
  * Marine chart with OpenStreetMap base tiles and OpenSeaMap navigation marks.
  */
-const MapViewSimple: React.FC<MapViewSimpleProps> = ({
+const LeafletMapViewSimple: React.FC<MapViewSimpleProps> = ({
   data,
   hideRoutingTool = false,
   hidePositionTimeLabels = false,
@@ -1479,6 +1481,13 @@ const getWindBarbSvg = (speedKnots: number, includeOutline = true): string => {
   // a supprimé le churn de reconstruction.
   const color = speedKnots > 30 ? '#ff4d4f' : speedKnots > 20 ? '#ff9f43' : '#fff';
   return `<path d="${path}" fill="none" stroke="#10202a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+};
+
+const MapViewSimple: React.FC<MapViewSimpleProps> = (props) => {
+  if (isMapLibreSeamapSpikeEnabled()) {
+    return <MapLibreSeamapSpike {...props} />;
+  }
+  return <LeafletMapViewSimple {...props} />;
 };
 
 export default MapViewSimple;
