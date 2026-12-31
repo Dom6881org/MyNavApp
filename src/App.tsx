@@ -5,7 +5,7 @@ import BottomInstrumentsPanel from './components/instruments/BottomInstrumentsPa
 import InstrumentBand from './components/instruments/InstrumentBand';
 import HelmPanel from './components/instruments/HelmPanel';
 import CoastalPanel from './components/instruments/CoastalPanel';
-import ControlPanel, { MapBaseStyle } from './components/ControlPanel';
+import ControlPanel from './components/ControlPanel';
 import FloatingInstrument from './components/instruments/FloatingInstrument';
 import { getUiMode } from './utils/instrumentMode';
 import type { FloatingInstrumentType, FloatingPosition } from './utils/floatingInstrument';
@@ -54,24 +54,6 @@ const App: React.FC = () => {
 
   const aisSettings = useAISSettings(backendStatus.isConnected, aisState);
   const trackRecorder = useTrackRecorder();
-
-  // #228 : fond de carte partagé entre l'onglet CONFIG et la carte.
-  const [mapBaseStyle, setMapBaseStyle] = React.useState<MapBaseStyle>(() => {
-    try {
-      const stored = localStorage.getItem('mapBaseStyle');
-      return stored === 'muted' || stored === 'faded' ? stored : 'standard';
-    } catch {
-      return 'standard';
-    }
-  });
-  const changeMapBaseStyle = (style: MapBaseStyle) => {
-    setMapBaseStyle(style);
-    try {
-      localStorage.setItem('mapBaseStyle', style);
-    } catch {
-      // Storage unavailable: the choice only lasts for this session.
-    }
-  };
 
   // #251 : plusieurs instruments flottants peuvent être ouverts simultanément,
   // choisis depuis les icônes du bandeau. La sélection est partagée entre
@@ -218,8 +200,6 @@ const App: React.FC = () => {
       routingPolar={routingPolar}
       hideRoutingTool={hideRoutingTool}
       hidePositionTimeLabels={activeMode === 'overview' || activeMode === 'prep'}
-      mapBaseStyle={mapBaseStyle}
-      onMapBaseStyleChange={changeMapBaseStyle}
     />
   );
   const profiledMapView = isMapProfilingEnabled()
@@ -309,8 +289,6 @@ const App: React.FC = () => {
                   onToggleGPSConnection={toggleGPSConnection}
                   onThemeChange={setTheme}
                   onUnitChange={setUnit}
-                  mapBaseStyle={mapBaseStyle}
-                  onMapBaseStyleChange={changeMapBaseStyle}
                   routingPolars={routingPolar.polars}
                   routingPolarId={routingPolar.polarId}
                   onRoutingPolarChange={routingPolar.setPolarId}
