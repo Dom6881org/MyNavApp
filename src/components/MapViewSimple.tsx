@@ -495,7 +495,7 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
         target,
         source: targetSource,
         popup: null as any,
-        cleanup: () => undefined
+        cleanup: (() => undefined) as () => void
       };
       const binding = bindMarkerInteractions(
         marker,
@@ -672,7 +672,7 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
         wind: point.wind,
         speed: point.wind.speed,
         direction: point.wind.direction,
-        cleanup: () => undefined
+        cleanup: (() => undefined) as () => void
       };
       const binding = bindMarkerInteractions(marker, element, () => getWindTooltip(entry.wind));
       entry.cleanup = binding.cleanup;
@@ -704,7 +704,7 @@ const MapViewSimple: React.FC<MapViewSimpleProps> = ({
   }, [mapReady, data.windGrid, showWindLayer, mapBearing, bindMarkerInteractions]);
 
   useEffect(() => {
-    if (!visibleTrackId || !trackRecorder?.tracks.some(track => track.id === visibleTrackId)) return;
+    if (!visibleTrackId || trackRecorder?.tracks.some(track => track.id === visibleTrackId)) return;
     mapRef.current?.getSource('nav-saved-track')?.setData(emptyFeatureCollection());
     setVisibleTrackId(null);
   }, [trackRecorder?.tracks, visibleTrackId]);

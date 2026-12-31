@@ -42,7 +42,7 @@ export interface GeoJSONPosition {
   longitude: number;
 }
 
-export const emptyFeatureCollection = () => ({ type: 'FeatureCollection', features: [] as any[] });
+export const emptyFeatureCollection = (): any => ({ type: 'FeatureCollection', features: [] as any[] });
 
 export function positionsToGeoJSON(positions: GeoJSONPosition[]): any {
   const coordinates = positions.map(position => [position.longitude, position.latitude] as [number, number]);
